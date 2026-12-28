@@ -59,7 +59,18 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .sheet::-webkit-scrollbar { display: none; }
 .maplibregl-map { font: inherit; }
 .res-dot { width: 22px; height: 22px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #c5221f; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: pointer; }
-.fab.fab-compass { width: 56px; height: 56px; padding: 0; } .fab-compass svg { display: block; margin: auto; }
+.fab.fab-compass { width: 56px; height: 56px; padding: 0; } .fab-compass svg { display: block; margin: auto; } .fab-compass { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* เข็มทิศเต็มจอ */
+#compassModal .modal-content { background: var(--surface); color: var(--ink); }
+#compassModal .btn-close { position: absolute; z-index: 1; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); padding: 14px; }
+.cp { height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 20px; text-align: center; }
+.cp-dial { position: relative; flex: none; width: min(84vw, 56vh, 440px); aspect-ratio: 1; }
+.cp-dial::before { content: ''; position: absolute; z-index: 1; top: -12px; left: 50%; transform: translateX(-50%); border: 9px solid transparent; border-top: 16px solid var(--route); border-bottom: 0; }
+.cp-dial svg { display: block; width: 100%; height: 100%; } .cp-dial text { text-anchor: middle; dominant-baseline: central; fill: var(--muted); font-size: 11px; }
+.cp-dial line { stroke: var(--muted); } .cp-dial .main { fill: var(--ink); font-size: 24px; font-weight: 700; } .cp-dial .n { fill: #d93025; } [data-bs-theme=dark] .cp-dial .n { fill: #ff7b72; }
+.cp-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; } .cp-mid b { font-size: 44px; line-height: 1.1; }
+.cp-info { max-width: 320px; }
+@media (orientation: landscape) { .cp { flex-direction: row; gap: 48px; } .cp-dial { width: min(80vh, 46vw, 520px); } }
 #needle text { font: 700 11px sans-serif; text-anchor: middle; fill: currentColor; transform-box: fill-box; transform-origin: center; } #needle text:first-of-type { font-size: 13px; fill: #d93025; }
 .recenter { position: absolute; z-index: 1000; left: 50%; bottom: 48px; transform: translateX(-50%); display: none; border: 0; border-radius: 24px; min-height: 46px; padding: 0 20px; font-weight: 600; white-space: nowrap; background: #1967d2; color: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
 .is-nav .recenter.on { display: block; }
@@ -301,7 +312,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <div class="d-flex gap-2 mt-3"><button class="btn btn-outline-primary flex-fill" id="simPause" type="button">หยุดรถ</button><button class="btn btn-primary flex-fill" id="simSkip" type="button">ไปแยกถัดไป</button></div>
     </div>
     <div class="fabs">
-      <button class="fab fab-compass" id="compassBtn" type="button"><svg id="needle" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 14 L31 27 H23 Z" fill="#d93025"/><path d="M23 27 H31 L27 40 Z" fill="#9aa5b1"/><text x="27" y="12">N</text><text x="46" y="31">E</text><text x="27" y="50">S</text><text x="8" y="31">W</text></svg></button>
+      <button class="fab fab-compass" id="compassBtn" type="button" title="กดค้างเพื่อเปิดเข็มทิศเต็มจอ"><svg id="needle" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 14 L31 27 H23 Z" fill="#d93025"/><path d="M23 27 H31 L27 40 Z" fill="#9aa5b1"/><text x="27" y="12">N</text><text x="46" y="31">E</text><text x="27" y="50">S</text><text x="8" y="31">W</text></svg></button>
       <button class="fab fab-view" id="viewBtn" type="button"></button>
       <button class="fab" id="layerBtn" type="button" aria-label="เลือกแบบแผนที่"><i class="fa-solid fa-layer-group"></i></button>
       <button class="fab" id="voiceBtn" type="button" aria-label="เปิดหรือปิดเสียงนำทาง"><i class="fa-solid fa-volume-high"></i></button>
@@ -412,6 +423,15 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
         <div class="set-label mt-0">เลือกให้อัตโนมัติ</div>
         <div class="seg" data-cfg="pref"><button class="act" type="button" data-val="fast">เร็วที่สุด</button><button class="act" type="button" data-val="short">ใกล้ที่สุด</button></div>
         <div class="set-row form-switch ps-0"><label for="cfg-tolls">เลี่ยงทางเก็บเงิน<small id="note-tolls">เลี่ยงเท่าที่ทำได้ ไม่รับประกันทุกเส้นทาง</small></label><input class="form-check-input" type="checkbox" role="switch" id="cfg-tolls" data-cfg="tolls"></div>
+      </div></div></div>
+  </div>
+
+  <div class="modal fade" id="compassModal" tabindex="-1" aria-label="เข็มทิศ" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen"><div class="modal-content border-0">
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิดเข็มทิศ"></button>
+      <div class="cp">
+        <div class="cp-dial"><svg viewBox="0 0 300 300" aria-hidden="true"></svg><div class="cp-mid"><b class="num" id="cpDeg"></b><span class="fw-semibold" id="cpDir"></span></div></div>
+        <div class="cp-info"><div class="num fw-semibold" id="cpPos"></div><small class="text-muted-2" id="cpHint"></small></div>
       </div></div></div>
   </div>
 
@@ -898,30 +918,59 @@ $(function () {
   $('#viewBtn').on('click', function () { zoomAdj = 0; setView(true, !tilted()); });
   // เข็มทิศ: N ชี้ทิศเหนือจริงเสมอ แตะเพื่อสลับ "หันตามทางที่ไป" กับ "ทิศเหนืออยู่บน"
   // นอกโหมดนำทาง N ชี้ทิศเหนือจริงตามเซนเซอร์ แม้แผนที่ไม่หมุน   ตอนนำทางหรือไม่มีเซนเซอร์ ใช้ทิศของแผนที่
-  var phoneDir = null, needleAng = 0;
+  var phoneDir = null, needleAng = 0, dirNames = ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ'];
+  function dirName(b) { return dirNames[Math.round(b / 45) % 8]; }
   function drawCompass() {
-    var real = phoneDir !== null && mode !== 'nav', b = ((real ? phoneDir : map.getBearing()) + 360) % 360, names = ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ'];
+    var real = phoneDir !== null && mode !== 'nav', b = ((real ? phoneDir : map.getBearing()) + 360) % 360;
     needleAng += shortTurn(needleAng, -b);                              // หมุนทางสั้น ไม่วนกลับรอบใหญ่ตอนผ่านทิศเหนือ
     var ease = real ? 'transform .15s linear' : 'none';
     $('#needle').css({ transform: 'rotate(' + needleAng.toFixed(1) + 'deg)', transition: ease });
     $('#needle text').css({ transform: 'rotate(' + (-needleAng).toFixed(1) + 'deg)', transition: ease });      // ตัวอักษรตั้งตรงเสมอ
-    $('#compassBtn').attr('aria-label', (real ? 'เข็มทิศ โทรศัพท์หันไปทิศ' : 'เข็มทิศ ด้านบนจอคือทิศ') + names[Math.round(b / 45) % 8]);
+    $('#compassBtn').attr('aria-label', (real ? 'เข็มทิศ โทรศัพท์หันไปทิศ' : 'เข็มทิศ ด้านบนจอคือทิศ') + dirName(b));
   }
   map.on('rotate', drawCompass);
   map.on('moveend', function () { if (mode !== 'nav' || !follow) pickNames(); });
+  // กดค้าง (คอม: คลิกขวา) เปิดเข็มทิศเต็มจอ   held กันไม่ให้การปล่อยนิ้วนับเป็นการแตะ
+  var holdTimer, held = false, dialAng = 0, dialWatch;
+  function openCompass() {
+    if ($('#compassModal').hasClass('show')) return;
+    clearTimeout(holdTimer); held = true; $('#cpDeg').text('–'); $('#cpDir').text(''); drawDial(); $('#cpHint').text(''); setTimeout(drawDial, 1500);
+    bootstrap.Modal.getOrCreateInstance('#compassModal').show();
+    if (window.CloseWatcher) { dialWatch = new CloseWatcher(); dialWatch.onclose = function () { bootstrap.Modal.getInstance('#compassModal').hide(); }; }      // ปุ่มย้อนกลับของ Android
+  }
+  function drawDial() {
+    var live = Date.now() - compassAt < 2000, d = live && (phoneDir + 360) % 360;
+    if (live) {
+      dialAng += shortTurn(dialAng, -d); $('.cp-dial svg').css({ transform: 'rotate(' + dialAng.toFixed(1) + 'deg)', transition: 'transform .15s linear' });
+      $('#cpDeg').text(Math.round(d) % 360 + '°'); $('#cpDir').text('ทิศ' + dirName(d));
+    }
+    $('#cpHint').text(live ? 'ทิศเพี้ยน: ออกห่างจากเหล็กและแม่เหล็ก แล้วหมุนโทรศัพท์เป็นเลข 8' : 'อ่านเข็มทิศของเครื่องนี้ไม่ได้');
+    $('#cpPos').text(pos ? pos.ll.lat.toFixed(5) + ', ' + pos.ll.lng.toFixed(5) : '');
+  }
+  $('.cp-dial svg').html($.map(Array(72), function (_, i) {
+    var a = i * 5, big = a % 30 === 0, main = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[a];
+    return '<g transform="rotate(' + a + ' 150 150)"><line x1="150" x2="150" y1="8" y2="' + (big ? 22 : 15) + '" stroke-width="' + (big ? 2.5 : 1) + '"/>' +
+      (big ? '<text x="150" y="' + (main ? 42 : 36) + '" class="' + (main ? 'main' : '') + (a ? '' : ' n') + '">' + (main || a) + '</text>' : '') + '</g>';
+  }).join(''));
+  $('#compassModal').on('click', askCompass).on('hidden.bs.modal', function () { held = false; if (dialWatch) dialWatch.destroy(); });
+  $('#compassBtn').on('pointerdown', function (e) { held = false; clearTimeout(holdTimer); if (!e.button) holdTimer = setTimeout(openCompass, 500); })
+    .on('pointerup pointercancel pointerleave', function () { clearTimeout(holdTimer); })
+    .on('touchend', function () { if (held) askCompass(); })             // iOS ให้ขอสิทธิ์ได้ตอนยกนิ้วเท่านั้น
+    .on('contextmenu', function (e) { e.preventDefault(); openCompass(); });
   $('#compassBtn').on('click', function () {
+    if (held) return;
     if (mode !== 'nav') {
-      if (facing || Math.abs(map.getBearing()) > 2) { setFacing(false); map.easeTo({ bearing: 0, pitch: 0, duration: 400 }); return toast('แผนที่กลับมาตั้งตรง ไม่หมุนตามแล้ว'); }
-      if (!pos) return toast('เปิดตำแหน่งก่อน แล้วแผนที่จะหันตามทิศที่ถือมือถือได้');
+      if (facing || Math.abs(map.getBearing()) > 2) { setFacing(false); map.easeTo({ bearing: 0, pitch: 0, duration: 400 }); return toast('แผนที่ตรึงทิศเหนือ'); }
+      if (!pos) return toast('เปิดตำแหน่งก่อน แผนที่จึงหมุนตามโทรศัพท์ได้');
       askCompass(); setFacing(true); turnMap();
       var t0 = Date.now();
       return setTimeout(function () {
         if (!facing) return;
-        if (compassAt >= t0 - 1000) return toast('แผนที่หมุนตามโทรศัพท์แล้ว');
+        if (compassAt >= t0 - 1000) return toast('แผนที่หมุนตามโทรศัพท์');
         setFacing(false); map.easeTo({ bearing: 0, duration: 400 }); toast('อ่านเข็มทิศของเครื่องนี้ไม่ได้');
       }, 1500);                                                         // เผื่อเวลากล่องขอสิทธิ์และเซนเซอร์เริ่มส่งค่า
     }
-    setView(!headUp, view3d); toast(headUp ? 'แผนที่หันตามทางที่กำลังไป' : 'ทิศเหนืออยู่ด้านบนเสมอ');
+    setView(!headUp, view3d); toast(headUp ? 'แผนที่หมุนตามทิศที่ไป' : 'แผนที่ตรึงทิศเหนือ');
   });
   $('.steps').on('click', 'li', function () {
     var r = routes[sel], st = r && r.steps[+$(this).attr('data-k')]; if (!st) return;
@@ -1071,7 +1120,7 @@ $(function () {
     e = e.originalEvent || e;
     var h = e.webkitCompassHeading, turn = (screen.orientation && screen.orientation.angle) || 0;
     if (h != null) h += turn; else if (e.absolute && e.alpha != null) h = screenHeading(e, turn);
-    if (h != null && Date.now() - compassAt >= 100) { compassAt = Date.now(); phoneDir = h; drawCompass(); }
+    if (h != null && Date.now() - compassAt >= 100) { compassAt = Date.now(); phoneDir = h; drawCompass(); if ($('#compassModal').hasClass('show')) drawDial(); }
     if (h == null || mode === 'nav' || !pos || !me || simTimer || pos.speed > 1 || Date.now() - lastCompass < 200) return;
     h = (h + 360) % 360;
     if (Math.abs(((h - heading) % 360 + 540) % 360 - 180) < 3) return;
