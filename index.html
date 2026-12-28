@@ -65,7 +65,7 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .is-nav .fab-view { display: block; }
 
 /* แถบค้นหา */
-.top { position: absolute; z-index: 1100; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; }
+.top { position: absolute; z-index: 1100; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); }   /* safe-area = หลบรูกล้อง */
 .search { position: relative; }
 .search > .fa-magnifying-glass { position: absolute; left: 18px; top: 17px; z-index: 900; color: var(--muted); pointer-events: none; }
 .search .geocoder-control, .search .geocoder-control.geocoder-control-expanded {
@@ -102,11 +102,11 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .is-nav .banner { display: block; }
 
 /* ปุ่มลอย */
-.fabs { position: absolute; z-index: 1000; right: 12px; bottom: 44px; display: flex; flex-direction: column; gap: 10px; }
+.fabs { position: absolute; z-index: 1000; right: calc(12px + env(safe-area-inset-right)); bottom: 44px; display: flex; flex-direction: column; gap: 10px; }
 .fab { width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 18px; box-shadow: 0 2px 8px rgba(31,42,55,.28); }
 .fab.active { color: var(--route); }
 .fab-zoom { display: none; }
-.speed { position: absolute; z-index: 1000; left: 12px; bottom: 44px; width: 62px; height: 62px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 8px rgba(31,42,55,.28); display: none; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.speed { position: absolute; z-index: 1000; left: calc(12px + env(safe-area-inset-left)); bottom: 44px; width: 62px; height: 62px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 8px rgba(31,42,55,.28); display: none; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .speed b { font-size: 22px; } .speed span { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .is-nav .speed { display: flex; }
 button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 2px; }
@@ -198,8 +198,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 .pin-icon { color: #c5221f; font-size: 38px; line-height: 1; text-align: center; text-shadow: 0 2px 4px rgba(31,42,55,.35); }
 
 /* จอกว้าง: แผงอยู่ซ้าย */
-@media (min-width: 768px), (min-width: 560px) and (max-height: 480px) {
-  .app { margin: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }   /* เต็มจอแนวนอน: หลบรูกล้อง */
+@media (min-width: 768px) and (min-height: 481px) {
   .app:not(.folded) .map-wrap { left: var(--panel-w); }
   .sheet { right: auto; width: var(--panel-w); max-height: none; height: 100%; border-radius: 0; animation: panel-in var(--slide); padding: 84px 20px 20px; box-shadow: 2px 0 14px rgba(31,42,55,.16); }
   .top { left: 14px; top: 16px; right: auto; width: calc(var(--panel-w) - 28px); transition: left var(--slide), width var(--slide); }
@@ -208,7 +207,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
   .is-nav .top { left: calc(var(--panel-w) + 14px); width: min(460px, calc(100vw - var(--panel-w) - 28px)); }
   .is-nav .sheet { padding-top: 24px; }
 }
-@media (min-width: 768px), (min-width: 560px) and (max-height: 480px) {
+@media (min-width: 768px) and (min-height: 481px) {
   .grip { display: none; }
   .app:not(.folded) .view .steps[hidden] { display: block !important; } .js-steps { display: none; }
   .app:not(.folded) .trip { display: block; }
@@ -226,14 +225,23 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 @keyframes card-in { from { transform: translateY(16px); opacity: 0; } }
 /* เครื่องที่ปิดเอฟเฟกต์: ยังเลื่อนให้รู้ว่าแผงไปไหน แต่สั้นลง */
 @media (prefers-reduced-motion: reduce) { .app { --slide: .3s cubic-bezier(.32,.72,0,1); } }
-/* มือถือแนวนอน */
+/* มือถือแนวนอน: ป้ายเลี้ยวกับแผงเรียงเป็นคอลัมน์ซ้าย แผงดึงขึ้นจากล่างเหมือนแนวตั้ง รถอยู่กลางพื้นที่ว่างด้านขวา ทางข้างหน้าจึงโล่งเต็มความสูง */
+@media (min-width: 560px) and (max-height: 480px) {
+  .app { --col: min(320px, 44vw); --edge: calc(10px + env(safe-area-inset-left)); }
+  .map-wrap { bottom: 0; left: calc(var(--edge) + var(--col)); }
+  .sheet { left: var(--edge); right: auto; width: var(--col); max-height: calc(100dvh - 72px); padding-top: 12px; }
+  .is-nav .sheet { max-height: calc(100dvh - 160px); }
+  .grip { height: 24px; margin-top: -12px; top: -12px; }
+  .top { display: flex; align-items: flex-start; gap: 10px; pointer-events: none; } .top > * { pointer-events: auto; }   /* ที่ว่างข้างป้ายต้องแตะแผนที่ได้ */ .search, .banner { flex: 0 0 var(--col); } .chips { padding-top: 6px; }
+  .pick, .simbox { left: calc(-1 * var(--col)); right: auto; top: auto; bottom: 10px; width: var(--col); max-width: none; margin: 0; }   /* ทับแผงซ้าย ไม่บังรถ */
+  .speed { left: 12px; bottom: 16px; } .fabs { bottom: 16px; } .recenter { bottom: 16px; }
+}
 @media (max-height: 480px) {
-  .simbox { z-index: 1150; top: 8px; bottom: auto; left: 84px; max-height: calc(100% - 16px); padding: 10px 14px; } .simbox .mt-3 { margin-top: 8px !important; }
-  .is-pick .banner { display: none !important; } .pick { margin: 0; max-width: 330px; padding: 10px 12px; bottom: 26px; left: 38px; } .pick-btns { margin-top: 8px; } .pick #pickInfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :root { --panel-w: 310px; }
-  .fab-zoom { display: none; } .quick-go { gap: 8px; padding: 10px; }
   .banner-main { padding: 8px 14px; } .banner-dist { font-size: 22px; } .banner-text { font-size: 15px; }
-  .fabs { gap: 5px; bottom: 26px; } .fab { width: 38px; height: 38px; font-size: 16px; }
+  .fabs { gap: 5px; } .fab { width: 38px; height: 38px; font-size: 16px; }
+  .simbox { z-index: 1150; bottom: 10px; max-height: calc(100% - 20px); padding: 10px 14px; } .simbox .mt-3 { margin-top: 8px !important; }
+  .pick { padding: 10px 12px; } .pick-btns { margin-top: 8px; } .pick #pickInfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quick-go { gap: 8px; padding: 10px; }
 }
 </style>
 </head>
@@ -611,8 +619,8 @@ $(function () {
   function lngLat(p) { return [+p.lng, +p.lat]; }
   // ขอบแผนที่ส่วนที่แผงบังอยู่ กล้องทุกตัวต้องเว้นไว้ เพราะแผนที่เต็มจออยู่ใต้แผง
   function sheetPad() {
-    var card = wide.matches && folded && mode === 'nav' && innerHeight <= 480;      // แนวนอน: การ์ดเวลาลอยอยู่ล่าง ยกรถให้พ้นการ์ด
-    return { top: 0, bottom: card ? 70 : cover(), left: wide.matches && !folded ? $('#sheet')[0].offsetWidth : 0, right: 0 };
+    if (side.matches) return { top: 0, bottom: 0, left: folded && mode !== 'nav' ? 0 : sheet.offsetLeft + sheet.offsetWidth, right: 0 };
+    return { top: 0, bottom: cover(), left: wide.matches && !folded ? $('#sheet')[0].offsetWidth : 0, right: 0 };
   }
   function viewH() { return map.getContainer().clientHeight - sheetPad().bottom; }
   // เปลี่ยนขอบโดยภาพบนจอไม่ขยับ
@@ -623,7 +631,9 @@ $(function () {
   function goTo(ll, zoom, ms) { syncSheet(); map.easeTo({ center: lngLat(ll), zoom: zoom, bearing: 0, pitch: 0, padding: sheetPad(), duration: ms == null ? 600 : ms }); }
   function fit(pts, pad) {
     var b = new maplibregl.LngLatBounds(); pts.forEach(function (p) { b.extend(lngLat(p)); });
-    map.stop(); keepPad(); map.fitBounds(b, { padding: pad, maxZoom: 16, bearing: 0, pitch: 0, duration: 600 });
+    map.stop(); keepPad();
+    var k = Math.min(1, viewH() * .6 / (pad.top + pad.bottom));          // จอเตี้ย: ขอบเกินความสูงที่เหลือ แผนที่จะไม่ยอมขยับ
+    map.fitBounds(b, { padding: $.extend({}, pad, { top: pad.top * k, bottom: pad.bottom * k }), maxZoom: 16, bearing: 0, pitch: 0, duration: 600 });
   }
 
   /* ---------- เครื่องมือ ---------- */
@@ -748,9 +758,9 @@ $(function () {
     if (!v && follow && mode === 'idle' && shown) map.easeTo({ center: lngLat(shown), padding: sheetPad(), duration: 500 });   // กันแผงบังตำแหน่งเรา
   }
 
-  /* ---------- แผงเลื่อนแบบ iPhone (มือถือแนวตั้ง) ---------- */
+  /* ---------- แผงเลื่อนแบบ iPhone (มือถือ ทั้งแนวตั้งและแนวนอน) ---------- */
   // เลื่อนด้วย transform อย่างเดียว แผนที่จึงไม่ถูกย่อขยาย  sheetH = ความสูงปลายทาง, layH = ความสูงจริงของกล่องขณะเลื่อน
-  var wide = matchMedia('(min-width: 768px), (min-width: 560px) and (max-height: 480px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  var wide = matchMedia('(min-width: 768px) and (min-height: 481px)'), side = matchMedia('(min-width: 560px) and (max-height: 480px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   var sheet = $('#sheet')[0], sheetH = 0, layH = 0, slide = null, dragH = null;
   function cover(h) { return Math.max(0, (h == null ? sheetH : h) - 14); }         // แผงมุมมน ให้แผนที่ลอดใต้มุม 14px
   function shift(px) { return 'translateY(' + Math.max(0, px) + 'px)'; }

@@ -66,6 +66,8 @@ SPY = """let M; Object.defineProperty(window, 'maplibregl', { get: () => M, set(
   v.Marker = class extends K { setRotation(a) { window.__me = this; return super.setRotation(a); } }; M = v; } });"""
 ANDROID = "Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
 TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+CLEAR = """() => { const r = document.querySelector('.me-icon').getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  return [[x, y], [x - 20, y], [x + 20, y], [x, y - 20], [x, y + 20]].every(p => document.elementFromPoint(...p)?.closest('#map')); }"""
 failed = []
 
 
@@ -107,9 +109,23 @@ with sync_playwright() as p:
             check("ความเร็วจำลองตรงกับที่ตั้ง 80", abs(m["kmh"] - 80) < 3, "วัดได้ %.1f" % m["kmh"])
             check("รถวิ่งต่อเนื่อง", m["jump"] < 5, "ก้าวใหญ่สุด %.1f ม." % m["jump"])
         page.evaluate("$('#app').hasClass('folded') && $('.js-fold:visible').first().click()")
-        page.wait_for_timeout(400)
+        page.wait_for_timeout(1500)                     # รอกล้องหยุดเลื่อน
+        check(label + ": เปิดเมนูแล้วไม่บังรถ", page.evaluate(CLEAR))
         cut = page.evaluate("$('#view-nav .act:visible').get().filter(e => e.scrollWidth > e.clientWidth + 1).length")
         check(label + ": เมนูเห็นครบ", cut == 0)
+        page.click(".js-fold:visible"); page.wait_for_timeout(900)
+        check(label + ": ย่อเมนูแล้วไม่บังรถ", page.evaluate(CLEAR))
+        if label == "แนวนอน":
+            ctx.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"left": 33, "top": 0, "right": 0, "bottom": 0}})
+            page.wait_for_timeout(900)
+            r = page.evaluate("""() => ['#map', '#sheet', '.banner', '#speedBtn', '.fabs'].map(q => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })""")
+            check("แนวนอน: แผนที่เต็มถึงขอบจอ แผงพ้นรูกล้อง", r[0] == [0, 0, w, h] and min(b[0] for b in r[1:]) >= 33, str(r[:2]))
+            check("แนวนอน: แผงอยู่ล่าง", r[1][3] == h and r[1][1] > h / 2)
+            check("แนวนอน: ป้าย แผง ปุ่ม ไม่ทับกัน", not any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for i, a in enumerate(r[1:]) for b in r[2 + i:]))
+            page.click("#speedBtn"); page.wait_for_timeout(300)
+            check("แนวนอน: กล่องความเร็วไม่บังรถ", page.evaluate(CLEAR)); page.click("#simClose")
+            page.mouse.click(w * .72, h * .3); page.wait_for_selector("#pick", state="visible"); page.wait_for_timeout(900)
+            check("แนวนอน: การ์ดจุดแวะไม่บังรถ", page.evaluate(CLEAR))
         ctx.close()
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844}); ctx.route("**/*", handle)
