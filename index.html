@@ -446,7 +446,7 @@ $(function () {
       names: ['0', '1', '2', '3'].map(function (n) { return 'https://mt' + n + '.google.com/vt/lyrs=h&hl=th&x={x}&y={y}&z={z}'; }) },
     esri: { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 18 }
   };
-  var START = [13.7563, 100.5018];                        // กรุงเทพฯ ก่อนได้ตำแหน่งจริง
+  var START = load('nav-last', [13.7563, 100.5018]);      // เปิดที่บริเวณล่าสุด ครั้งแรกคือกรุงเทพฯ
   var OFF_ROUTE_M = 50, OFF_ROUTE_FIXES = 3, ARRIVE_M = 25;
 
   // ทดสอบโดยไม่ใช้ GPS จริง: เปิดหน้าเว็บด้วย ?at=ละติจูด,ลองจิจูด
@@ -939,8 +939,8 @@ $(function () {
     watchId = navigator.geolocation.watchPosition(function (p) {
       if (simTimer) return;
       if (manual) { manual = false; pos = null; headingAnchor = null; }
-      if (!pos) { geoUi('ตำแหน่งของคุณ', ''); save('nav-geo-ok', true); }
       var c = p.coords;
+      if (!pos) { geoUi('ตำแหน่งของคุณ', ''); save('nav-geo-ok', true); save('nav-last', [+c.latitude.toFixed(2), +c.longitude.toFixed(2)]); }
       onFix(c.latitude, c.longitude, c.accuracy, c.speed, c.heading);
     }, function (e) {
       if (simTimer) return;
@@ -948,6 +948,13 @@ $(function () {
       if (e.code === 1) save('nav-geo-ok', false);
       if (!manual) geoFail(e.code === 1 ? 'ยังใช้ตำแหน่งไม่ได้' : 'ยังหาตำแหน่งของคุณไม่พบ', e.code === 1 ? 'ทำตามนี้ แล้วกด "ลองอีกครั้ง"' : 'ลองออกไปที่โล่ง หรือทำตามนี้', geoHelp());
     }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    // GPS แม่น ๆ อาจใช้เวลาหลายวินาที ระหว่างรอเลื่อนแผนที่ไปบริเวณคร่าว ๆ จากเน็ตก่อน ไม่ใช้เป็นจุดเริ่มเส้นทางเพราะอาจคลาดเป็นกิโลเมตร
+    if (!pos) navigator.geolocation.getCurrentPosition(function (p) {
+      if (pos || !follow || mode !== 'idle') return;
+      var ll = LL(p.coords.latitude, p.coords.longitude);
+      geoUi('กำลังหาตำแหน่งให้แม่นขึ้น', 'แผนที่แสดงบริเวณคร่าว ๆ ก่อน'); setData('acc', circle(ll, p.coords.accuracy));
+      goTo(ll, Math.max(10, Math.min(16, 24 - Math.log2(p.coords.accuracy || 1))), 0);
+    }, function () {}, { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 });
   }
   // ข้อความและปุ่มเรื่องตำแหน่งบนหน้าแรก  btn ว่าง = ซ่อนปุ่ม
   function geoUi(title, sub, btn, steps) {
