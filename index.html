@@ -199,6 +199,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 
 /* จอกว้าง: แผงอยู่ซ้าย */
 @media (min-width: 768px), (min-width: 560px) and (max-height: 480px) {
+  .app { margin: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }   /* เต็มจอแนวนอน: หลบรูกล้อง */
   .app:not(.folded) .map-wrap { left: var(--panel-w); }
   .sheet { right: auto; width: var(--panel-w); max-height: none; height: 100%; border-radius: 0; animation: panel-in var(--slide); padding: 84px 20px 20px; box-shadow: 2px 0 14px rgba(31,42,55,.16); }
   .top { left: 14px; top: 16px; right: auto; width: calc(var(--panel-w) - 28px); transition: left var(--slide), width var(--slide); }
@@ -364,6 +365,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content border-0">
       <div class="modal-header border-0 pb-0"><h2 class="modal-title h5 fw-bold" id="setTitle">ตั้งค่า</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
       <div class="modal-body">
+        <button class="btn btn-outline-primary w-100" id="reloadBtn" type="button"><i class="fa-solid fa-rotate-right me-2"></i>รีเฟรชแอป</button>
         <h3 class="set-h">หน้าจอ</h3>
         <div class="set-row form-switch ps-0"><label for="cfg-awake">หน้าจอไม่ดับขณะนำทาง<small id="note-awake"></small></label><input class="form-check-input" type="checkbox" role="switch" id="cfg-awake" data-cfg="awake"></div>
         <div class="set-label">ระยะซูมตอนเดินทาง</div>
@@ -706,7 +708,8 @@ $(function () {
   }
   $('.seg').on('click', '.act', function () { setCfg($(this).parent().data('cfg'), $(this).attr('data-val')); });
   $('#setModal input[data-cfg]').on('change', function () { setCfg($(this).data('cfg'), this.checked); });
-  $('.js-settings').on('click', function () { routeDirty = false; drawSettings(); bootstrap.Modal.getOrCreateInstance('#setModal').show(); });
+  $('#reloadBtn').on('click', function () { location.reload(); });
+  $('.js-settings').on('click', function () { routeDirty = false; drawSettings(); $('#reloadBtn').toggle(mode !== 'nav'); bootstrap.Modal.getOrCreateInstance('#setModal').show(); });
   $('#setModal').on('hidden.bs.modal', function () {
     if (!routeDirty) return; routeDirty = false;
     if (mode === 'route') requestRoute(); else if (mode === 'nav') { chosen = cfg.pref; reroute('กำลังหาเส้นทางตามที่ตั้งค่า'); }
