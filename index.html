@@ -361,6 +361,17 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
     </section>
   </div>
 
+  <div class="modal fade" id="installModal" tabindex="-1" aria-labelledby="installTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm mx-auto"><div class="modal-content border-0">
+      <div class="modal-body text-center p-4">
+        <img src="icons/icon-192.png" width="72" height="72" alt="" class="rounded-4">
+        <h2 class="h5 fw-bold mt-3 mb-1" id="installTitle">ติดตั้งแอป GPS นำทาง</h2>
+        <p class="text-muted-2 mb-3" id="installHow">เปิดเต็มจอจากหน้าจอหลัก ไม่ต้องพิมพ์ลิงก์ทุกครั้ง</p>
+        <button class="btn btn-primary btn-lg fw-semibold w-100 mb-2" id="installBtn" type="button"><i class="fa-solid fa-download me-2"></i>ติดตั้ง</button>
+        <button class="btn btn-link w-100" type="button" data-bs-dismiss="modal">ไว้ทีหลัง</button>
+      </div></div></div>
+  </div>
+
   <div class="modal fade" id="setModal" tabindex="-1" aria-labelledby="setTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content border-0">
       <div class="modal-header border-0 pb-0"><h2 class="modal-title h5 fw-bold" id="setTitle">ตั้งค่า</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
@@ -722,7 +733,7 @@ $(function () {
     $('#app').toggleClass('is-nav', m === 'nav');
     $('.steps').prop('hidden', true); $('.js-steps').each(function () { ($(this).find('span')[0] ? $(this).find('span') : $(this)).text('ดูขั้นตอน'); });
     fold(m === 'nav' || m === 'idle' ? load('nav-fold-' + m, m === 'nav') : false);
-    showBuildings(); pickNames();
+    showBuildings(); pickNames(); offerInstall();
   }
   // ย่อแผงข้อมูล: จำแยกกันระหว่างหน้าแรกกับตอนนำทาง (นำทางเริ่มแบบย่อ ให้เห็นแผนที่มากที่สุด)
   var folded = false;
@@ -931,6 +942,7 @@ $(function () {
     if (first) { if (mode !== 'nav') goTo(ll, 17, 0); setFollow(true); if (dest && mode === 'route') requestRoute(); }
     else if (follow && mode === 'idle') map.easeTo({ center: lngLat(drawAt), padding: sheetPad(), duration: Math.max(250, gap), easing: function (t) { return t; } });
     if (!addrDone) describeHere(ll);
+    if (first) offerInstall();
   }
 
   // ค่าที่มือถือประเมินเอง ในอาคารมักประเมินดีเกินจริง
@@ -974,9 +986,10 @@ $(function () {
     if (btn && mode === 'route' && !pos) needStart();
   }
   function geoFail(title, sub, steps) { geoUi(title, sub, 'ลองอีกครั้ง', steps); }
+  function isIos() { var ua = navigator.userAgent; return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); }
   function geoHelp() {
-    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    return ios ? ['เปิด การตั้งค่า > ความเป็นส่วนตัวและความปลอดภัย > บริการหาตำแหน่งที่ตั้ง แล้วเปิดสวิตช์', 'ในหน้าเดียวกัน เลือกเบราว์เซอร์ที่ใช้ ตั้งเป็น "ขณะใช้แอป" และเปิด "ตำแหน่งที่แม่นยำ"', 'ถ้ายังไม่ได้ ให้ปิดหน้านี้แล้วเปิดใหม่']
+    var ua = navigator.userAgent;
+    return isIos() ? ['เปิด การตั้งค่า > ความเป็นส่วนตัวและความปลอดภัย > บริการหาตำแหน่งที่ตั้ง แล้วเปิดสวิตช์', 'ในหน้าเดียวกัน เลือกเบราว์เซอร์ที่ใช้ ตั้งเป็น "ขณะใช้แอป" และเปิด "ตำแหน่งที่แม่นยำ"', 'ถ้ายังไม่ได้ ให้ปิดหน้านี้แล้วเปิดใหม่']
       : /Android/.test(ua) ? ['ปัดจากขอบบนของจอลงมา แล้วเปิด "ตำแหน่ง"', 'แตะไอคอนหน้าที่อยู่เว็บ > สิทธิ์ > ตำแหน่ง > อนุญาต', 'ถ้าเปิดจากไอคอนแอป ให้กดค้างที่ไอคอน > ข้อมูลแอป > สิทธิ์ > ตำแหน่ง']
       : ['คลิกไอคอนหน้าที่อยู่เว็บ แล้วเปิดสิทธิ์ตำแหน่ง', 'เปิดบริการตำแหน่งในการตั้งค่าของเครื่อง'];
   }
@@ -1634,6 +1647,24 @@ $(function () {
     var fallback = { name: 'ตำแหน่งที่เลือก', address: ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) };
     reverse(ll, function (a) { setDest($.extend(a || fallback, { lat: ll.lat, lng: ll.lng })); });
   });
+
+  /* ---------- ชวนติดตั้งแอป ---------- */
+  // เบราว์เซอร์ส่ง beforeinstallprompt เฉพาะเครื่องที่ยังไม่ได้ติดตั้ง ส่วน iPhone ไม่มีให้ จึงบอกวิธีแทน
+  // ขึ้นรอบละครั้ง: ปิดแล้วไม่กวนจนกว่าจะเปิดใหม่หรือรีเฟรช
+  var installEvt = null, installReady = false, installAsked = false, inApp = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  // เด้งเฉพาะหน้าแรกที่ว่างอยู่: ไม่ทับหน้าต่างอื่น การพิมพ์ค้นหา หรือกล่องขอตำแหน่ง
+  function offerInstall() {
+    if (!installReady || installAsked || inApp || mode !== 'idle' || (watchId !== null && !pos) || $('.modal.show')[0] || $(document.activeElement).is('input')) return;
+    installAsked = true;
+    if (!installEvt) $('#installHow').text('แตะปุ่มแชร์ของเบราว์เซอร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"');
+    $('#installBtn').toggle(!!installEvt); bootstrap.Modal.getOrCreateInstance('#installModal').show();
+  }
+  function closeInstall() { installAsked = true; bootstrap.Modal.getOrCreateInstance('#installModal').hide(); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; installReady = true; offerInstall(); });
+  window.addEventListener('appinstalled', function () { closeInstall(); toast('ติดตั้งแล้ว เปิดจากไอคอน "GPS นำทาง" บนหน้าจอหลักได้เลย'); });
+  $('#installBtn').on('click', function () { if (installEvt) installEvt.prompt(); installEvt = null; closeInstall(); });      // prompt ใช้ได้ครั้งเดียว
+  $('.modal').not('#installModal').on('hidden.bs.modal', offerInstall);
+  setTimeout(function () { if (isIos() && !/Line\/|FBAN|FBAV/.test(navigator.userAgent)) { installReady = true; offerInstall(); } }, 1500);   // รอให้กล่องขอตำแหน่งมาก่อน
 
   applyTheme(); drawSettings(); drawLayers(); drawView(); drawPlaces(); drawRecents(); show('idle'); setFollow(true); startGeo();
 });
