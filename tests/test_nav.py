@@ -104,6 +104,8 @@ with sync_playwright() as p:
         full = page.evaluate(size); page.click(".js-fold:visible"); page.wait_for_timeout(700)
         check(label + ": ย่อแผงแล้วแผนที่ไม่ถูกดัน", full == page.evaluate(size) == "%dx%d" % (w, h), full)
         page.click(".js-fold:visible"); page.wait_for_timeout(700)
+        b = page.locator("#startBtn").bounding_box()
+        check(label + ": ปุ่มเริ่มนำทางอยู่ในจอ", b["y"] + b["height"] <= h, str(b))
         page.click("#simBtn"); page.wait_for_selector("#view-nav", state="visible")
         if label == "มือถือ":
             page.wait_for_timeout(16000)
@@ -118,10 +120,17 @@ with sync_playwright() as p:
         page.click(".js-fold:visible"); page.wait_for_timeout(900)
         check(label + ": ย่อเมนูแล้วไม่บังรถ", page.evaluate(CLEAR))
         if label == "แนวนอน":
-            ctx.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"left": 33, "top": 0, "right": 0, "bottom": 0}})
-            page.wait_for_timeout(900)
-            r = page.evaluate("""() => ['#map', '#sheet', '.banner', '#speedBtn', '.fabs'].map(q => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })""")
+            cdp, sides = ctx.new_cdp_session(page), []
+            for left in (0, 33):                                   # รูกล้องอยู่ขวา แล้วหมุนกลับมาอยู่ซ้าย
+                cdp.send("Emulation.setSafeAreaInsetsOverride", {"insets": {"left": left, "top": 0, "right": 33 - left, "bottom": 0}})
+                page.wait_for_timeout(900)
+                r = page.evaluate("""() => ['#map', '#sheet', '.banner', '#speedBtn', '.fabs'].map(q => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })""")
+                sides.append([[b[0], b[2]] for b in r])
+            check("แนวนอน: หมุนจอข้างไหนเมนูก็อยู่ที่เดิม", sides[0] == sides[1], str(sides[0]))
+            check("แนวนอน: ปุ่มขวาพ้นรูกล้อง", max(b[2] for b in r[1:]) <= w - 33)
             check("แนวนอน: แผนที่เต็มถึงขอบจอ แผงพ้นรูกล้อง", r[0] == [0, 0, w, h] and min(b[0] for b in r[1:]) >= 33, str(r[:2]))
+            me = page.locator(".me-icon").bounding_box()
+            check("แนวนอน: รถอยู่กลางจอ", abs(me["x"] + me["width"] / 2 - w / 2) < 12, str(me))
             check("แนวนอน: แผงอยู่ล่าง", r[1][3] == h and r[1][1] > h / 2)
             check("แนวนอน: ป้าย แผง ปุ่ม ไม่ทับกัน", not any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for i, a in enumerate(r[1:]) for b in r[2 + i:]))
             page.click("#speedBtn"); page.wait_for_timeout(300)
@@ -183,6 +192,46 @@ with sync_playwright() as p:
     popup("เปิดใน LINE popup ไม่ขึ้น", False, ua=" Line/15.0.0/IAB")
     popup("รอกล่องขอตำแหน่งอยู่ popup ไม่ซ้อน", False, seed="localStorage.setItem('nav-geo-ok', 'true');", gps="")
     popup("หา GPS ไม่สำเร็จ popup ยังขึ้น", True, seed="localStorage.setItem('nav-geo-ok', 'true');")
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": LAT, "longitude": LNG, "accuracy": 8}, permissions=["geolocation"]); ctx.route("**/*", handle)
+    page = ctx.new_page(); page.on("pageerror", lambda e: errors.append(str(e))); page.add_init_script(SPY); page.goto("http://localhost/")
+    page.wait_for_function("window.jQuery && $('#hereTitle').text() === 'ตำแหน่งของคุณ'")
+    page.evaluate("dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha: 0, absolute: true }))"); page.wait_for_timeout(400)
+    page.click(".chip >> nth=0"); page.click("#results .row-btn >> text=ปั๊มทดสอบ"); page.wait_for_selector(".route-card", state="visible")
+    page.click("#startBtn"); page.wait_for_selector("#view-nav", state="visible")
+    ctx.set_geolocation({"latitude": LAT + 3 * M_LAT, "longitude": LNG, "accuracy": 8}); page.wait_for_timeout(1500)
+    ang = page.evaluate("__me.getRotation()")
+    check("ยังไม่ออกรถ ลูกศรชี้ตามเส้นทาง", abs((ang - 90 + 540) % 360 - 180) < 5, "%.0f องศา (ถนนไปทางตะวันออก 90)" % ang)
+    for m in (10, 20, 30):
+        ctx.set_geolocation({"latitude": LAT, "longitude": LNG - m * M_LNG, "accuracy": 8}); page.wait_for_timeout(1000)
+    ang = page.evaluate("__me.getRotation()")
+    check("ขับสวนทาง ลูกศรชี้ทิศที่ไปจริง", abs((ang - 270 + 540) % 360 - 180) < 15, "%.0f องศา (ตะวันตก 270)" % ang)
+    ctx.close()
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": LAT, "longitude": LNG, "accuracy": 8}, permissions=["geolocation"]); ctx.route("**/*", handle)
+    page = ctx.new_page(); page.on("pageerror", lambda e: errors.append(str(e))); page.add_init_script(SPY); page.goto("http://localhost/")
+    page.wait_for_function("window.jQuery && $('#hereTitle').text() === 'ตำแหน่งของคุณ'"); page.wait_for_timeout(800)
+    north = "(__me._map.getBearing() + 360) % 360"
+    needle = "(() => { const m = /rotate\\((-?[\\d.]+)/.exec(document.querySelector('#needle').style.transform); return m ? ((-m[1] % 360) + 360) % 360 : 0; })()"
+    on = "$('#compassBtn').hasClass('active')"
+    page.click("#compassBtn"); page.wait_for_timeout(2300)
+    check("ไม่มีเข็มทิศ: บอกผู้ใช้และไม่ค้าง", not page.evaluate(on) and "อ่านเข็มทิศ" in page.inner_text("#toastText"))
+    page.evaluate("""() => { window.__o = { alpha: 270, beta: 0, gamma: 0 };
+      setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { ...__o, absolute: true })), 60); }""")
+    for a, want in ((270, 90), (10, 350), (350, 10), (180, 180)):
+        page.evaluate("a => { __o.alpha = a; }", a); page.wait_for_timeout(500); b = page.evaluate(needle)
+        check("ยังไม่แตะ หันไป %d องศา N ชี้เหนือจริง แผนที่นิ่ง" % want, abs((b - want + 540) % 360 - 180) < 1 and page.evaluate(north) == 0, "%.0f" % b)
+    page.evaluate("__o.alpha = 270"); page.wait_for_timeout(500)
+    d = page.evaluate("""() => { const b = document.querySelector('#compassBtn').getBoundingClientRect(), o = {};
+      document.querySelectorAll('#needle text').forEach(t => { const r = t.getBoundingClientRect(); o[t.textContent] = [r.x + r.width / 2 - b.x - b.width / 2, r.y + r.height / 2 - b.y - b.height / 2, r.width]; }); return o; }""")
+    check("หันตะวันออก: E อยู่บน N ซ้าย S ขวา W ล่าง", d["E"][1] < -10 and d["N"][0] < -10 and d["S"][0] > 10 and d["W"][1] > 10, str({k: [round(x) for x in v] for k, v in d.items()}))
+    page.click("#compassBtn")
+    for name, o, want in (("วางราบ หันตะวันออก", "{alpha: 270, beta: 0, gamma: 0}", 90), ("ตั้งตรง หันใต้", "{alpha: 180, beta: 90, gamma: 0}", 180), ("เอียงในที่ยึด หันตะวันตก", "{alpha: 90, beta: 65, gamma: 0}", 270)):
+        page.evaluate("window.__o = " + o); page.wait_for_timeout(1300); b = page.evaluate(north)
+        check("เข็มทิศ: " + name, abs((b - want + 540) % 360 - 180) < 4 and abs((page.evaluate(needle) - want + 540) % 360 - 180) < 1 and page.evaluate(on), "%.0f องศา" % b)
+    ctx.set_geolocation({"latitude": LAT + 4 * M_LAT, "longitude": LNG, "accuracy": 8}); page.wait_for_timeout(900)
+    check("เข็มทิศ: GPS ขยับแล้วแผนที่ยังหันตาม", abs(page.evaluate(north) - 270) < 4)
+    page.click("#compassBtn"); page.wait_for_timeout(900)
+    check("แตะเข็มทิศซ้ำ ทิศเหนืออยู่บน", page.evaluate(north) in (0, 360) and not page.evaluate(on))
+    ctx.close()
     check("ไม่มีข้อผิดพลาดในหน้าเว็บ", not errors, "; ".join(errors[:3]))
     browser.close()
 

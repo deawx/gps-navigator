@@ -42,7 +42,8 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .text-muted-2 { color: var(--muted); }
 
 /* มือถือ: แผนที่อยู่บน แผงข้อมูลอยู่ล่าง */
-.app { --slide: .5s cubic-bezier(.32,.72,0,1); position: relative; overflow: hidden; height: 100vh; height: 100dvh; }
+/* --side: เว้นรูกล้องสองข้างเท่ากัน หมุนจอไปทางไหนปุ่มก็อยู่ที่เดิม */
+.app { --side: max(env(safe-area-inset-left), env(safe-area-inset-right)); --slide: .5s cubic-bezier(.32,.72,0,1); position: relative; overflow: hidden; height: 100vh; height: 100dvh; }
 /* แผนที่เต็มจอเสมอ แผงลอยทับ ส่วน .map-wrap คือพื้นที่แผนที่ที่ไม่ถูกแผงบัง ใช้วางปุ่ม */
 .map-wrap { position: absolute; inset: 0 0 var(--cover, 0px) 0; pointer-events: none; transition: bottom var(--slide), left var(--slide); }
 .map-wrap > * { pointer-events: auto; }
@@ -58,14 +59,15 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .sheet::-webkit-scrollbar { display: none; }
 .maplibregl-map { font: inherit; }
 .res-dot { width: 22px; height: 22px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #c5221f; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: pointer; }
-.fab-compass { padding: 0; } .fab-compass svg { display: block; margin: auto; }
+.fab.fab-compass { width: 56px; height: 56px; padding: 0; } .fab-compass svg { display: block; margin: auto; }
+#needle text { font: 700 11px sans-serif; text-anchor: middle; fill: currentColor; transform-box: fill-box; transform-origin: center; } #needle text:first-of-type { font-size: 13px; fill: #d93025; }
 .recenter { position: absolute; z-index: 1000; left: 50%; bottom: 48px; transform: translateX(-50%); display: none; border: 0; border-radius: 24px; min-height: 46px; padding: 0 20px; font-weight: 600; white-space: nowrap; background: #1967d2; color: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
 .is-nav .recenter.on { display: block; }
 .fab-view { display: none; font-weight: 700; font-size: 15px; color: var(--route); }
 .is-nav .fab-view { display: block; }
 
 /* แถบค้นหา */
-.top { position: absolute; z-index: 1100; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); }   /* safe-area = หลบรูกล้อง */
+.top { position: absolute; z-index: 1100; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + var(--side)); right: calc(10px + var(--side)); }   /* safe-area = หลบรูกล้อง */
 .search { position: relative; }
 .search > .fa-magnifying-glass { position: absolute; left: 18px; top: 17px; z-index: 900; color: var(--muted); pointer-events: none; }
 .search .geocoder-control, .search .geocoder-control.geocoder-control-expanded {
@@ -97,16 +99,16 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .banner svg { flex: 0 0 auto; }
 .banner-dist { font-size: 30px; font-weight: 700; line-height: 1.1; }
 .banner-text { font-size: 18px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
-.banner-then { display: flex; align-items: center; gap: 8px; padding: 7px 16px; background: var(--nav-dark); font-size: 14px; }
+.banner-then > :first-child { flex: none; } .banner-then { display: flex; align-items: center; gap: 8px; padding: 7px 16px; background: var(--nav-dark); font-size: 14px; }
 .is-nav .search, .is-nav .chips { display: none; }
 .is-nav .banner { display: block; }
 
 /* ปุ่มลอย */
-.fabs { position: absolute; z-index: 1000; right: calc(12px + env(safe-area-inset-right)); bottom: 44px; display: flex; flex-direction: column; gap: 10px; }
+.fabs { position: absolute; z-index: 1000; right: calc(12px + var(--side)); bottom: 44px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .fab { width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 18px; box-shadow: 0 2px 8px rgba(31,42,55,.28); }
-.fab.active { color: var(--route); }
+.fab.active { color: var(--route); } .fab-compass.active { box-shadow: 0 0 0 3px var(--route), 0 2px 8px rgba(31,42,55,.28); }
 .fab-zoom { display: none; }
-.speed { position: absolute; z-index: 1000; left: calc(12px + env(safe-area-inset-left)); bottom: 44px; width: 62px; height: 62px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 8px rgba(31,42,55,.28); display: none; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.speed { position: absolute; z-index: 1000; left: calc(12px + var(--side)); bottom: 44px; width: 62px; height: 62px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 8px rgba(31,42,55,.28); display: none; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .speed b { font-size: 22px; } .speed span { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .is-nav .speed { display: flex; }
 button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 2px; }
@@ -225,16 +227,17 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 @keyframes card-in { from { transform: translateY(16px); opacity: 0; } }
 /* เครื่องที่ปิดเอฟเฟกต์: ยังเลื่อนให้รู้ว่าแผงไปไหน แต่สั้นลง */
 @media (prefers-reduced-motion: reduce) { .app { --slide: .3s cubic-bezier(.32,.72,0,1); } }
-/* มือถือแนวนอน: ป้ายเลี้ยวกับแผงเรียงเป็นคอลัมน์ซ้าย แผงดึงขึ้นจากล่างเหมือนแนวตั้ง รถอยู่กลางพื้นที่ว่างด้านขวา ทางข้างหน้าจึงโล่งเต็มความสูง */
+/* มือถือแนวนอน: ป้ายเลี้ยวกับแผงเรียงเป็นคอลัมน์ซ้าย แผงดึงขึ้นจากล่างเหมือนแนวตั้ง คอลัมน์แคบพอให้รถอยู่กลางจอได้โดยไม่ถูกบัง */
 @media (min-width: 560px) and (max-height: 480px) {
-  .app { --col: min(320px, 44vw); --edge: calc(10px + env(safe-area-inset-left)); }
+  .app { --col: min(280px, 38vw); --edge: calc(10px + var(--side)); }
   .map-wrap { bottom: 0; left: calc(var(--edge) + var(--col)); }
   .sheet { left: var(--edge); right: auto; width: var(--col); max-height: calc(100dvh - 72px); padding-top: 12px; }
   .is-nav .sheet { max-height: calc(100dvh - 160px); }
   .grip { height: 24px; margin-top: -12px; top: -12px; }
   .top { display: flex; align-items: flex-start; gap: 10px; pointer-events: none; } .top > * { pointer-events: auto; }   /* ที่ว่างข้างป้ายต้องแตะแผนที่ได้ */ .search, .banner { flex: 0 0 var(--col); } .chips { padding-top: 6px; }
+  #destName { font-size: 1rem; } #destAddr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #routeReady .btn-lg { font-size: 1rem; padding: 9px 8px; white-space: nowrap; }      /* ให้ปุ่มเริ่มนำทางอยู่ในจอ */
   .pick, .simbox { left: calc(-1 * var(--col)); right: auto; top: auto; bottom: 10px; width: var(--col); max-width: none; margin: 0; }   /* ทับแผงซ้าย ไม่บังรถ */
-  .speed { left: 12px; bottom: 16px; } .fabs { bottom: 16px; } .recenter { bottom: 16px; }
+  .speed { left: auto; right: calc(76px + var(--side)); bottom: 16px; } .fabs { bottom: 16px; } .recenter { left: 12px; bottom: 16px; transform: none; }
 }
 @media (max-height: 480px) {
   .banner-main { padding: 8px 14px; } .banner-dist { font-size: 22px; } .banner-text { font-size: 15px; }
@@ -293,7 +296,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <div class="d-flex gap-2 mt-3"><button class="btn btn-outline-primary flex-fill" id="simPause" type="button">หยุดรถ</button><button class="btn btn-primary flex-fill" id="simSkip" type="button">ไปแยกถัดไป</button></div>
     </div>
     <div class="fabs">
-      <button class="fab fab-compass" id="compassBtn" type="button"><svg id="needle" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 11 L21.5 21 H12.5 Z" fill="#d93025"/><path d="M12.5 21 H21.5 L17 31 Z" fill="#9aa5b1"/><text x="17" y="9.5" text-anchor="middle" font-size="10" font-weight="700" fill="#d93025" font-family="sans-serif">N</text></svg></button>
+      <button class="fab fab-compass" id="compassBtn" type="button"><svg id="needle" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 14 L31 27 H23 Z" fill="#d93025"/><path d="M23 27 H31 L27 40 Z" fill="#9aa5b1"/><text x="27" y="12">N</text><text x="46" y="31">E</text><text x="27" y="50">S</text><text x="8" y="31">W</text></svg></button>
       <button class="fab fab-view" id="viewBtn" type="button"></button>
       <button class="fab" id="layerBtn" type="button" aria-label="เลือกแบบแผนที่"><i class="fa-solid fa-layer-group"></i></button>
       <button class="fab" id="voiceBtn" type="button" aria-label="เปิดหรือปิดเสียงนำทาง"><i class="fa-solid fa-volume-high"></i></button>
@@ -485,7 +488,7 @@ $(function () {
   var heading = 0, headingAnchor = null;
   var dest = null, routes = [], sel = 0, routeReq = 0;
   var progress = 0, offCount = 0, rerouting = false, spoken = {}, currentNext = -1;
-  var geoReady = false, watchId = null, simTimer = null, manual = false, wakeLock = null, addrDone = false;
+  var facing = false, rolled = false, navFrom = null, geoReady = false, watchId = null, simTimer = null, manual = false, wakeLock = null, addrDone = false;
 
   /* ---------- แผนที่ 3 มิติ (MapLibre) ---------- */
   var map;
@@ -537,7 +540,7 @@ $(function () {
   var ownNames = [];
   function pickNames() {
     if (!map.getLayer('sat-names')) return;
-    var turning = (mode === 'nav' && headUp && follow) || Math.abs(map.getBearing()) > 2;
+    var turning = facing || (mode === 'nav' && headUp && follow) || Math.abs(map.getBearing()) > 2;
     map.setLayoutProperty('sat-names', 'visibility', turning ? 'none' : 'visible');
     ownNames.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', turning ? 'visible' : 'none'); });
   }
@@ -621,7 +624,7 @@ $(function () {
   function lngLat(p) { return [+p.lng, +p.lat]; }
   // ขอบแผนที่ส่วนที่แผงบังอยู่ กล้องทุกตัวต้องเว้นไว้ เพราะแผนที่เต็มจออยู่ใต้แผง
   function sheetPad() {
-    if (side.matches) return { top: 0, bottom: 0, left: folded && mode !== 'nav' ? 0 : sheet.offsetLeft + sheet.offsetWidth, right: 0 };
+    if (side.matches) return { top: 0, bottom: 0, left: mode === 'nav' || mode === 'idle' ? 0 : sheet.offsetLeft + sheet.offsetWidth, right: 0 };   // รถอยู่กลางจอ ส่วนหน้าดูเส้นทางเว้นแผงให้เห็นทั้งเส้น
     return { top: 0, bottom: cover(), left: wide.matches && !folded ? $('#sheet')[0].offsetWidth : 0, right: 0 };
   }
   function viewH() { return map.getContainer().clientHeight - sheetPad().bottom; }
@@ -630,10 +633,10 @@ $(function () {
     syncSheet(); var p = sheetPad(), el = map.getContainer();
     map.jumpTo({ center: map.unproject([(el.clientWidth + p.left) / 2, (el.clientHeight - p.bottom) / 2]), padding: p });
   }
-  function goTo(ll, zoom, ms) { syncSheet(); map.easeTo({ center: lngLat(ll), zoom: zoom, bearing: 0, pitch: 0, padding: sheetPad(), duration: ms == null ? 600 : ms }); }
+  function goTo(ll, zoom, ms) { setFacing(false); syncSheet(); map.easeTo({ center: lngLat(ll), zoom: zoom, bearing: 0, pitch: 0, padding: sheetPad(), duration: ms == null ? 600 : ms }); }
   function fit(pts, pad) {
     var b = new maplibregl.LngLatBounds(); pts.forEach(function (p) { b.extend(lngLat(p)); });
-    map.stop(); keepPad();
+    setFacing(false); map.stop(); keepPad();
     var k = Math.min(1, viewH() * .6 / (pad.top + pad.bottom));          // จอเตี้ย: ขอบเกินความสูงที่เหลือ แผนที่จะไม่ยอมขยับ
     map.fitBounds(b, { padding: $.extend({}, pad, { top: pad.top * k, bottom: pad.bottom * k }), maxZoom: 16, bearing: 0, pitch: 0, duration: 600 });
   }
@@ -740,7 +743,8 @@ $(function () {
   $('#testVoice').on('click', function () { speak('อีก 300 เมตร เลี้ยวซ้าย', true, true); });
 
   function show(m) {
-    mode = m;
+    mode = m; if (m === 'nav') setFacing(false);
+    drawCompass();
     closePick(); $('.view').hide(); $('#view-' + m).show();
     $('#app').toggleClass('is-nav', m === 'nav');
     $('.steps').prop('hidden', true); $('.js-steps').each(function () { ($(this).find('span')[0] ? $(this).find('span') : $(this)).text('ดูขั้นตอน'); });
@@ -890,15 +894,30 @@ $(function () {
   function setView(up, three) { headUp = up; view3d = three; save('nav-headup', up); save('nav-3d', three); drawView(); setFollow(true); }
   $('#viewBtn').on('click', function () { zoomAdj = 0; setView(true, !tilted()); });
   // เข็มทิศ: N ชี้ทิศเหนือจริงเสมอ แตะเพื่อสลับ "หันตามทางที่ไป" กับ "ทิศเหนืออยู่บน"
+  // นอกโหมดนำทาง N ชี้ทิศเหนือจริงตามเซนเซอร์ แม้แผนที่ไม่หมุน   ตอนนำทางหรือไม่มีเซนเซอร์ ใช้ทิศของแผนที่
+  var phoneDir = null, needleAng = 0;
   function drawCompass() {
-    var b = (map.getBearing() + 360) % 360, names = ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ'];
-    $('#needle').css('transform', 'rotate(' + (-b).toFixed(1) + 'deg)');
-    $('#compassBtn').attr('aria-label', 'เข็มทิศ ด้านบนจอคือทิศ' + names[Math.round(b / 45) % 8]);
+    var real = phoneDir !== null && mode !== 'nav', b = ((real ? phoneDir : map.getBearing()) + 360) % 360, names = ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ'];
+    needleAng += shortTurn(needleAng, -b);                              // หมุนทางสั้น ไม่วนกลับรอบใหญ่ตอนผ่านทิศเหนือ
+    var ease = real ? 'transform .15s linear' : 'none';
+    $('#needle').css({ transform: 'rotate(' + needleAng.toFixed(1) + 'deg)', transition: ease });
+    $('#needle text').css({ transform: 'rotate(' + (-needleAng).toFixed(1) + 'deg)', transition: ease });      // ตัวอักษรตั้งตรงเสมอ
+    $('#compassBtn').attr('aria-label', (real ? 'เข็มทิศ โทรศัพท์หันไปทิศ' : 'เข็มทิศ ด้านบนจอคือทิศ') + names[Math.round(b / 45) % 8]);
   }
   map.on('rotate', drawCompass);
   map.on('moveend', function () { if (mode !== 'nav' || !follow) pickNames(); });
   $('#compassBtn').on('click', function () {
-    if (mode !== 'nav') return map.easeTo({ bearing: 0, pitch: 0, duration: 400 });
+    if (mode !== 'nav') {
+      if (facing || Math.abs(map.getBearing()) > 2) { setFacing(false); map.easeTo({ bearing: 0, pitch: 0, duration: 400 }); return toast('ทิศเหนืออยู่ด้านบน'); }
+      if (!pos) return toast('เปิดตำแหน่งก่อน แล้วแผนที่จะหันตามทิศที่ถือมือถือได้');
+      askCompass(); setFacing(true); turnMap();
+      var t0 = Date.now();
+      return setTimeout(function () {
+        if (!facing) return;
+        if (compassAt >= t0 - 1000) return toast('แผนที่หันตามทิศที่ถือมือถือ');
+        setFacing(false); map.easeTo({ bearing: 0, duration: 400 }); toast('อ่านเข็มทิศของเครื่องนี้ไม่ได้');
+      }, 1500);                                                         // เผื่อเวลากล่องขอสิทธิ์และเซนเซอร์เริ่มส่งค่า
+    }
     setView(!headUp, view3d); toast(headUp ? 'แผนที่หันตามทางที่กำลังไป' : 'ทิศเหนืออยู่ด้านบนเสมอ');
   });
   $('.steps').on('click', 'li', function () {
@@ -925,7 +944,7 @@ $(function () {
   var fingers = 0;
   map.getCanvasContainer().addEventListener('touchstart', function (e) { fingers = e.touches.length; }, { capture: true, passive: true });
   ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(function (n) {
-    map.on(n, function (e) { if (e.originalEvent && !(mode === 'nav' && follow && fingers > 1)) setFollow(false); });
+    map.on(n, function (e) { if (e.originalEvent && !(mode === 'nav' && follow && fingers > 1)) setFollow(false); if (e.originalEvent && (n === 'dragstart' || n === 'rotatestart')) setFacing(false); });
   });
   // กางหรือหุบสองนิ้วขณะตามรถ: จำระดับซูมนั้นไว้และตามรถต่อ
   map.on('zoomend', function (e) { if (e.originalEvent && mode === 'nav' && follow) { zoomAdj = 0; nudge(map.getZoom() - autoZ); } });
@@ -952,7 +971,7 @@ $(function () {
     drawAcc(acc);
 
     if (first) { if (mode !== 'nav') goTo(ll, 17, 0); setFollow(true); if (dest && mode === 'route') requestRoute(); }
-    else if (follow && mode === 'idle') map.easeTo({ center: lngLat(drawAt), padding: sheetPad(), duration: Math.max(250, gap), easing: function (t) { return t; } });
+    else if (follow && mode === 'idle') map.easeTo({ center: lngLat(drawAt), bearing: facing ? heading : map.getBearing(), padding: sheetPad(), duration: Math.max(250, gap), easing: function (t) { return t; } });
     if (!addrDone) describeHere(ll);
     if (first) offerInstall();
   }
@@ -1031,16 +1050,30 @@ $(function () {
   }
 
   // เข็มทิศของเครื่อง ใช้เฉพาะตอนแทบไม่เคลื่อนที่
-  var lastCompass = 0;
+  var lastCompass = 0, compassAt = 0;
+  // แผนที่หมุนตามทิศที่ถือมือถือ (นอกโหมดนำทาง) เปิดปิดด้วยปุ่มเข็มทิศ
+  function setFacing(v) { facing = v; $('#compassBtn').toggleClass('active', v); }
+  function turnMap() {
+    if (!facing || touching || mode === 'nav') return;
+    map.easeTo($.extend({ bearing: heading, duration: 250, easing: function (t) { return t; } }, follow && mode === 'idle' && { center: lngLat(shown), padding: sheetPad() }));
+  }
+  // ทิศของขอบบนจอ บวกทิศที่กล้องหลังชี้ จึงถูกทั้งตอนวางราบและตั้งตรงในที่ยึดมือถือ
+  function screenHeading(e, turn) {
+    var a = e.alpha * rad, b = (e.beta || 0) * rad, g = (e.gamma || 0) * rad, t = turn * rad, S = Math.sin, C = Math.cos;
+    var east = C(t) * -S(a) * C(b) + S(t) * (C(a) * C(g) - S(a) * S(b) * S(g)) - (C(a) * S(g) + S(a) * S(b) * C(g));
+    var north = C(t) * C(a) * C(b) + S(t) * (S(a) * C(g) + C(a) * S(b) * S(g)) - (S(a) * S(g) - C(a) * S(b) * C(g));
+    return Math.atan2(east, north) / rad;
+  }
   function onCompass(e) {
     e = e.originalEvent || e;
-    var h = e.webkitCompassHeading;
-    if (h == null && e.absolute && e.alpha != null) h = 360 - e.alpha;
+    var h = e.webkitCompassHeading, turn = (screen.orientation && screen.orientation.angle) || 0;
+    if (h != null) h += turn; else if (e.absolute && e.alpha != null) h = screenHeading(e, turn);
+    if (h != null && Date.now() - compassAt >= 100) { compassAt = Date.now(); phoneDir = h; drawCompass(); }
     if (h == null || mode === 'nav' || !pos || !me || simTimer || pos.speed > 1 || Date.now() - lastCompass < 200) return;
-    h = (h + ((screen.orientation && screen.orientation.angle) || 0)) % 360;
+    h = (h + 360) % 360;
     if (Math.abs(((h - heading) % 360 + 540) % 360 - 180) < 3) return;
     lastCompass = Date.now(); heading = h;
-    moveMe(LL(shown.lat, shown.lng), 200);
+    moveMe(LL(shown.lat, shown.lng), 200); turnMap();
   }
   $(window).on('deviceorientationabsolute deviceorientation', onCompass);
   function askCompass() {          // iOS ต้องขอสิทธิ์จากการแตะของผู้ใช้
@@ -1493,6 +1526,9 @@ $(function () {
       aim(roadBearing(r, progress, 14 + pos.speed));
       var rb = roadBearing(r, progress, 10); if (Math.abs(shortTurn(heading, rb)) < 75) heading = rb;
     }
+    // ยังไม่พ้นจุดเริ่ม: ทิศจากเข็มทิศหรือ GPS แกว่งเชื่อไม่ได้ ชี้ตามเส้นทางไปก่อน
+    navFrom = navFrom || ll; rolled = rolled || dist(navFrom, ll) > Math.max(15, Math.min(acc, 50));
+    if (!rolled) heading = roadBearing(r, progress, 10);
     if (stop && r.stopAt !== null && progress > r.stopAt + 15) { setStop(null); r.stopAt = null; }   // ผ่านจุดแวะแล้ว
     renderNav();
     // GPS จริง: ถึงเมื่อเกือบสุดเส้น จอดใกล้ปลายเส้น
@@ -1524,6 +1560,7 @@ $(function () {
     else if (d <= 300 && d > 80 && !spoken[n + 'a']) { spoken[n + 'a'] = 1; speak('อีก ' + fmtDist(d) + ' ' + s.text); }
   }
   function beginNav(sim) {
+    rolled = false; navFrom = null;
     routeReq++; $('#moreRoutes').prop('hidden', true);          // หยุดเติมเส้นทางเมื่อออกตัวแล้ว
     var c = routes[sel]; chosen = routes.length > 1 && c.total === Math.min.apply(null, routes.map(function (r) { return r.total; })) && c.dur > Math.min.apply(null, routes.map(function (r) { return r.dur; })) ? 'short' : 'fast';
     askCompass(); progress = 0; tripDist = tripSec = 0; tripStart = Date.now(); offCount = 0; rerouting = false; spoken = {}; currentNext = -1;
