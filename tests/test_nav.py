@@ -70,6 +70,13 @@ ANDROID = "Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Ge
 TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 CLEAR = """() => { const r = document.querySelector('.me-icon').getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
   return [[x, y], [x - 20, y], [x + 20, y], [x, y - 20], [x, y + 20]].every(p => document.elementFromPoint(...p)?.closest('#map')); }"""
+TOAST = """async () => { $('#toastText').text('ค้นหาไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'); bootstrap.Toast.getOrCreateInstance('#toast').show();
+  await new Promise(r => setTimeout(r, 400)); const b = q => document.querySelector(q).getBoundingClientRect(), t = b('#toast');
+  const hit = ['.me-icon', '#speedBtn', '.fabs', '#sheet', '.banner'].filter(q => { const o = b(q); return t.left < o.right && o.left < t.right && t.top < o.bottom && o.top < t.bottom; });
+  const app = document.querySelector('#app'); app.classList.add('is-pick'); if (b('#toast').height > 90) hit.push('ยืดตอนเลือกจุดแวะ'); app.classList.remove('is-pick');
+  const color = q => getComputedStyle(document.querySelector(q)).backgroundColor;
+  const day = color('#toast') === color('#sheet'); document.documentElement.dataset.bsTheme = 'dark'; await new Promise(r => setTimeout(r, 400));
+  const night = color('#toast') === color('#sheet'); document.documentElement.dataset.bsTheme = 'light'; return { hit, theme: day && night, shown: t.width > 0 }; }"""
 failed = []
 
 
@@ -119,6 +126,7 @@ with sync_playwright() as p:
         check(label + ": เมนูเห็นครบ", cut == 0)
         page.click(".js-fold:visible"); page.wait_for_timeout(900)
         check(label + ": ย่อเมนูแล้วไม่บังรถ", page.evaluate(CLEAR))
+        r = page.evaluate(TOAST); check(label + ": ข้อความเตือนไม่ทับอะไร สีตามธีม", r["shown"] and r["theme"] and not r["hit"], str(r))
         if label == "แนวนอน":
             cdp, sides = ctx.new_cdp_session(page), []
             for left in (0, 33):                                   # รูกล้องอยู่ขวา แล้วหมุนกลับมาอยู่ซ้าย

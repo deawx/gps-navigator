@@ -131,7 +131,11 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 .steps svg { flex: 0 0 auto; color: var(--muted); }
 .eta-time { font-size: 28px; font-weight: 700; color: var(--eta); line-height: 1.15; }
 
-.toast, .toast-container { pointer-events: none; }
+/* ข้อความเตือน: ลอยเหนือแผง ใต้ตัวรถ ระหว่างวงความเร็วกับปุ่มขวา สีตามธีม */
+.map-wrap > .toasts { position: absolute; z-index: 1400; left: 80px; right: 80px; bottom: 24px; display: flex; justify-content: center; pointer-events: none; }
+.toast { width: auto; max-width: 340px; pointer-events: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 3px 14px rgba(0,0,0,.3); }
+.toast-body { padding: 9px 14px; font-size: 14px; font-weight: 500; line-height: 1.4; text-align: center; }
+.map-wrap > .recenter.on ~ .toasts { bottom: 104px; } .is-pick .map-wrap > .toasts { top: 150px; bottom: auto !important; }
 /* บ้าน ที่ทำงาน จุดแวะ */
 .quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .quick > div { position: relative; }
@@ -220,7 +224,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
   .folded.is-nav .sheet { transform: none; visibility: visible; animation: card-in .35s ease-out; transition: none; z-index: 1000; left: 88px; bottom: 36px; width: max-content; max-width: calc(100vw - 170px); height: auto; border-radius: 16px; padding: 10px 14px; box-shadow: 0 3px 14px rgba(0,0,0,.35); }
   .folded.is-nav .top { left: 14px; width: min(460px, calc(100vw - 28px)); }
   .folded.is-nav #remInfo { white-space: nowrap; } .folded.is-nav #stopBtn { margin-left: 14px; }
-  .folded.is-nav .recenter { bottom: 122px; }
+  .folded.is-nav .recenter { bottom: 122px; } .folded.is-nav:not(.is-pick) .map-wrap > .toasts { bottom: 122px; } .folded.is-nav .map-wrap > .recenter.on ~ .toasts { bottom: 180px; }
   .folded.is-nav.is-pick .sheet { display: none; }
 }
 @keyframes panel-in { from { transform: translateX(-100%); } }
@@ -238,6 +242,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
   #destName { font-size: 1rem; } #destAddr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #routeReady .btn-lg { font-size: 1rem; padding: 9px 8px; white-space: nowrap; }      /* ให้ปุ่มเริ่มนำทางอยู่ในจอ */
   .pick, .simbox { left: calc(-1 * var(--col)); right: auto; top: auto; bottom: 10px; width: var(--col); max-width: none; margin: 0; }   /* ทับแผงซ้าย ไม่บังรถ */
   .speed { left: auto; right: calc(76px + var(--side)); bottom: 16px; } .fabs { bottom: 16px; } .recenter { left: 12px; bottom: 16px; transform: none; }
+  .map-wrap > .toasts, .is-pick .map-wrap > .toasts { left: 12px; right: calc(146px + var(--side)); top: auto; bottom: 12px !important; } .map-wrap > .recenter.on ~ .toasts { bottom: 72px !important; }
 }
 @media (max-height: 480px) {
   .banner-main { padding: 8px 14px; } .banner-dist { font-size: 22px; } .banner-text { font-size: 15px; }
@@ -304,6 +309,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <button class="fab fab-zoom" id="zoomOut" type="button" aria-label="ซูมออก"><i class="fa-solid fa-minus"></i></button>
       <button class="fab" id="locateBtn" type="button" aria-label="ไปที่ตำแหน่งของฉัน"><i class="fa-solid fa-location-crosshairs"></i></button>
     </div>
+    <div class="toasts"><div class="toast" id="toast" role="status" data-bs-delay="4000"><div class="toast-body" id="toastText"></div></div></div>
   </div>
 
   <button class="fold-tab js-fold" type="button"><i class="fa-solid fa-chevron-left"></i></button>
@@ -445,9 +451,6 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       </div></div></div>
   </div>
 
-  <div class="toast-container position-absolute top-50 start-50 translate-middle" style="z-index:1400">
-    <div class="toast text-bg-dark border-0" id="toast" role="status" data-bs-delay="4000"><div class="toast-body text-center" id="toastText"></div></div>
-  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
@@ -908,13 +911,13 @@ $(function () {
   map.on('moveend', function () { if (mode !== 'nav' || !follow) pickNames(); });
   $('#compassBtn').on('click', function () {
     if (mode !== 'nav') {
-      if (facing || Math.abs(map.getBearing()) > 2) { setFacing(false); map.easeTo({ bearing: 0, pitch: 0, duration: 400 }); return toast('ทิศเหนืออยู่ด้านบน'); }
+      if (facing || Math.abs(map.getBearing()) > 2) { setFacing(false); map.easeTo({ bearing: 0, pitch: 0, duration: 400 }); return toast('แผนที่กลับมาตั้งตรง ไม่หมุนตามแล้ว'); }
       if (!pos) return toast('เปิดตำแหน่งก่อน แล้วแผนที่จะหันตามทิศที่ถือมือถือได้');
       askCompass(); setFacing(true); turnMap();
       var t0 = Date.now();
       return setTimeout(function () {
         if (!facing) return;
-        if (compassAt >= t0 - 1000) return toast('แผนที่หันตามทิศที่ถือมือถือ');
+        if (compassAt >= t0 - 1000) return toast('แผนที่หมุนตามโทรศัพท์แล้ว');
         setFacing(false); map.easeTo({ bearing: 0, duration: 400 }); toast('อ่านเข็มทิศของเครื่องนี้ไม่ได้');
       }, 1500);                                                         // เผื่อเวลากล่องขอสิทธิ์และเซนเซอร์เริ่มส่งค่า
     }
