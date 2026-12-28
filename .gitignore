@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+CLAUDE.local.md
+tests/shots/
+.DS_Store
+Thumbs.db

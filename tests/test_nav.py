@@ -1,0 +1,120 @@
+"""ทดสอบ GPS Navigator โดยจำลองบริการแผนที่ ค้นหา และเส้นทาง
+ใช้: pip install playwright && playwright install chromium && python tests/test_nav.py
+"""
+import json, os, re, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+PAGE = Path(__file__).resolve().parent.parent / "index.html"
+LIBS = os.environ.get("NAV_LIBS")            # โฟลเดอร์ node_modules ถ้าต้องการทดสอบแบบไม่ใช้เน็ต
+CORS = {"access-control-allow-origin": "*"}
+LAT, LNG = 13.7460, 100.5340
+M_LAT, M_LNG = 1 / 111195, 1 / (111195 * 0.97136)
+A, B = [LNG, LAT], [LNG + 1500 * M_LNG, LAT]                  # ไปทางตะวันออก 1500 ม.
+C = [B[0], LAT + 400 * M_LAT]                                 # แล้วขึ้นเหนือ 400 ม.
+DEST = [C[0] - 40 * M_LNG, C[1]]                              # หมุดอยู่ซ้ายมือ ห่างถนน 40 ม.
+V = [LNG + 700 * M_LNG, LAT]
+
+
+def step(coords, name, kind, mod, dur):
+    return {"geometry": {"coordinates": coords}, "name": name, "duration": dur, "distance": 1,
+            "maneuver": {"type": kind, "modifier": mod, "location": coords[0]}}
+
+
+def route_json(url):
+    tail = [step([B, C], "ถนนสอง", "turn", "left", 40), step([C, C], "", "arrive", "left", 0)]
+    if url.split("/driving/")[1].count(";") == 2:
+        legs = [{"steps": [step([A, V], "ถนนหนึ่ง", "depart", "right", 60), step([V, V], "", "arrive", "right", 0)]},
+                {"steps": [step([V, B], "ถนนหนึ่ง", "depart", "right", 60)] + tail}]
+    else:
+        legs = [{"steps": [step([A, B], "ถนนหนึ่ง", "depart", "right", 120)] + tail}]
+    return {"code": "Ok", "routes": [{"duration": 160, "distance": 1900, "legs": legs}]}
+
+
+def handle(route):
+    url = route.request.url
+    if url.startswith("http://localhost/"):
+        return route.fulfill(path=str(PAGE), content_type="text/html; charset=utf-8")
+    lib = re.match(r"https://cdn\.jsdelivr\.net/npm/((?:@[^/]+/)?[^@/]+)@[^/]+/([^?]*)", url)
+    if lib:
+        return route.fulfill(path=str(Path(LIBS) / lib[1] / lib[2])) if LIBS else route.continue_()
+    if "valhalla" in url:
+        return route.fulfill(status=500, body="{}", headers=CORS)
+    if "/route/v1/driving/" in url:
+        return route.fulfill(json=route_json(url), headers=CORS)
+    if "/styles/" in url:
+        return route.fulfill(json={"version": 8, "sources": {}, "layers": [
+            {"id": "bg", "type": "background", "paint": {"background-color": "#e8e6df"}}]}, headers=CORS)
+    if "reverseGeocode" in url:
+        return route.fulfill(json={"address": {"ShortLabel": "ถนนหนึ่ง", "LongLabel": "ถนนหนึ่ง"}}, headers=CORS)
+    if "findAddressCandidates" in url:
+        def cand(name, x, y):
+            return {"address": name, "location": {"x": x, "y": y}, "attributes": {"PlaceName": name, "LongLabel": name}}
+        return route.fulfill(json={"candidates": [cand("ปั๊มทดสอบ", *DEST), cand("ปั๊มไกล", DEST[0] + .02, DEST[1])]}, headers=CORS)
+    return route.abort()
+
+
+MEASURE = """async sec => { const p = () => { const l = __me.getLngLat(); return [performance.now(), l.lng * %f, l.lat * 111195]; };
+  let a = p(), first = a, sum = 0, jump = 0;
+  while (a[0] - first[0] < sec * 1000) { await new Promise(r => requestAnimationFrame(r)); const b = p(), d = Math.hypot(b[1] - a[1], b[2] - a[2]); sum += d; jump = Math.max(jump, d); a = b; }
+  return { kmh: sum / (a[0] - first[0]) * 3600, jump }; }""" % (111195 * 0.97136)
+SPY = """let M; Object.defineProperty(window, 'maplibregl', { get: () => M, set(v) { const K = v.Marker;
+  v.Marker = class extends K { setRotation(a) { window.__me = this; return super.setRotation(a); } }; M = v; } });"""
+failed = []
+
+
+def check(name, ok, detail=""):
+    print("ผ่าน " if ok else "ไม่ผ่าน", name, detail)
+    if not ok:
+        failed.append(name)
+
+
+def open_route(ctx, errors, cfg):
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script(SPY + "localStorage.setItem('nav-cfg', %s);" % json.dumps(json.dumps(cfg)))
+    page.goto("http://localhost/?at=%f,%f" % (LAT, LNG))
+    page.wait_for_function("window.jQuery && $('#hereTitle').text() === 'ตำแหน่งจำลอง'")
+    page.click(".chip >> nth=0")
+    page.click("#results .row-btn >> text=ปั๊มทดสอบ")
+    page.wait_for_selector(".route-card", state="visible")
+    return page
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    errors = []
+    for label, w, h in (("มือถือ", 390, 844), ("แนวนอน", 740, 360), ("คอม", 1280, 800)):
+        ctx = browser.new_context(viewport={"width": w, "height": h}); ctx.route("**/*", handle)
+        page = open_route(ctx, errors, {"simKmh": 80, "simX": 1})
+        check(label + ": ไม่ล้นจอด้านข้าง", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        page.click("#simBtn"); page.wait_for_selector("#view-nav", state="visible")
+        if label == "มือถือ":
+            page.wait_for_timeout(16000)
+            m = page.evaluate(MEASURE, 3)
+            check("ความเร็วจำลองตรงกับที่ตั้ง 80", abs(m["kmh"] - 80) < 3, "วัดได้ %.1f" % m["kmh"])
+            check("รถวิ่งต่อเนื่อง", m["jump"] < 5, "ก้าวใหญ่สุด %.1f ม." % m["jump"])
+        page.evaluate("$('#app').hasClass('folded') && $('.js-fold:visible').first().click()")
+        page.wait_for_timeout(400)
+        cut = page.evaluate("$('#view-nav .act:visible').get().filter(e => e.scrollWidth > e.clientWidth + 1).length")
+        check(label + ": เมนูเห็นครบ", cut == 0)
+        ctx.close()
+
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}); ctx.route("**/*", handle)
+    page = open_route(ctx, errors, {"simKmh": 80, "simX": 10})
+    box = page.locator("#map").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * .4, box["y"] + box["height"] * .6)
+    page.click("#pickStop"); page.wait_for_timeout(1500)
+    page.wait_for_selector("#simBtn", state="visible")
+    check("แตะแผนที่เพื่อเพิ่มจุดแวะ", page.evaluate("!$('#view-route .stop-row').prop('hidden')"))
+    page.click("#simBtn")
+    page.wait_for_selector("#view-arrived", state="visible", timeout=60000)
+    check("แวะแล้วไปถึงปลายทาง", True)
+    check("บอกข้างของปลายทางถูก", "ซ้ายมือ" in page.inner_text("#arrSide"), page.inner_text("#arrSide"))
+    check("ไม่มีข้อผิดพลาดในหน้าเว็บ", not errors, "; ".join(errors[:3]))
+    browser.close()
+
+print("\nผ่านทั้งหมด" if not failed else "\nไม่ผ่าน %d ข้อ: %s" % (len(failed), ", ".join(failed)))
+sys.exit(bool(failed))
