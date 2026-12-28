@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>GPS Navigator 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="GPS นำทาง">
+<meta name="theme-color" content="#1967d2">
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css" rel="stylesheet">
@@ -37,21 +42,21 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .text-muted-2 { color: var(--muted); }
 
 /* มือถือ: แผนที่อยู่บน แผงข้อมูลอยู่ล่าง */
-.app { position: relative; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-.map-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
-#map { position: absolute; inset: 0; background: var(--map-bg); font-family: inherit; }
+.app { --slide: .5s cubic-bezier(.32,.72,0,1); position: relative; overflow: hidden; height: 100vh; height: 100dvh; }
+/* แผนที่เต็มจอเสมอ แผงลอยทับ ส่วน .map-wrap คือพื้นที่แผนที่ที่ไม่ถูกแผงบัง ใช้วางปุ่ม */
+.map-wrap { position: absolute; inset: 0 0 var(--cover, 0px) 0; pointer-events: none; transition: bottom var(--slide), left var(--slide); }
+.map-wrap > * { pointer-events: auto; }
+.dragging .map-wrap { transition: none; }
+#map { position: absolute; inset: 0; z-index: 0; background: var(--map-bg); font-family: inherit; }
 .sheet {
-  position: relative; z-index: 2; flex: 0 0 auto; max-height: 46dvh; overflow-y: auto;
-  background: var(--surface); border-radius: 18px 18px 0 0; margin-top: -14px;
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  background: var(--surface); border-radius: 18px 18px 0 0;
   box-shadow: 0 -2px 14px rgba(31,42,55,.16);
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  opacity: .999;   /* ตาเปล่าไม่เห็นต่าง แต่กันเบราว์เซอร์ถือว่าแผงทึบแล้วเว้นไม่วาดแผนที่ผิดตำแหน่ง (เคยเป็นสี่เหลี่ยมว่างบนแผนที่) */
 }
-.maplibregl-ctrl-bottom-right { margin-bottom: 14px; }
+.sheet::-webkit-scrollbar { display: none; }
 .maplibregl-map { font: inherit; }
-.maplibregl-ctrl-attrib { font-size: 10px; }
-[data-bs-theme=dark] .maplibregl-ctrl-attrib, [data-bs-theme=dark] .maplibregl-ctrl-attrib.maplibregl-compact { background: #27313d; color: var(--muted); }
-[data-bs-theme=dark] .maplibregl-ctrl-attrib a { color: var(--route); }
-[data-bs-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .res-dot { width: 22px; height: 22px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #c5221f; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: pointer; }
 .fab-compass { padding: 0; } .fab-compass svg { display: block; margin: auto; }
 .recenter { position: absolute; z-index: 1000; left: 50%; bottom: 48px; transform: translateX(-50%); display: none; border: 0; border-radius: 24px; min-height: 46px; padding: 0 20px; font-weight: 600; white-space: nowrap; background: #1967d2; color: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
@@ -165,10 +170,11 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 .clear-all { border: 0; background: none; color: var(--route); font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 4px; }
 .rec { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); } .rec:last-child { border-bottom: 0; } .rec .row-btn { flex: 1; min-width: 0; border-bottom: 0; }
 .rec-del { flex: none; width: 44px; border: 0; background: none; color: var(--muted); } .rec-del:hover { color: #c5221f; }
-.grip { position: sticky; top: -16px; z-index: 5; display: block; width: calc(100% + 32px); height: 30px; margin: -16px -16px 0; border: 0; background: var(--surface); border-radius: 18px 18px 0 0; touch-action: none; }
+.grip { position: sticky; top: -16px; z-index: 5; display: block; width: calc(100% + 32px); height: 30px; margin: -16px -16px 0; border: 0; background: var(--surface); border-radius: 18px 18px 0 0; touch-action: none; cursor: grab; }
 .grip span { display: block; width: 44px; height: 5px; margin: auto; border-radius: 3px; background: var(--muted); opacity: .5; }
 .fold-tab { display: none; }
-.folded #view-idle, .folded .view .actions, .folded .view .stop-row, .folded .view .steps { display: none !important; }
+/* .sliding = แผงกำลังเลื่อน คงเนื้อหาไว้ก่อน แล้วค่อยซ่อนเมื่อหยุด */
+.folded:not(.sliding) :is(#view-idle, .view .actions, .view .stop-row, .view .steps, .route-card:not(.selected), #moreRoutes) { display: none !important; }
 .folded .sheet { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 .folded .eta-time { font-size: 23px; } .folded #stopBtn { padding-block: 6px !important; }
 .speed { border: 0; padding: 0; color: inherit; pointer-events: none; } .speed i { display: none; font-size: 11px; margin-top: 4px; color: var(--route); }
@@ -193,11 +199,10 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
 
 /* จอกว้าง: แผงอยู่ซ้าย */
 @media (min-width: 768px), (min-width: 560px) and (max-height: 480px) {
-  .app { flex-direction: row-reverse; }
-  .sheet { width: var(--panel-w); max-height: none; height: 100%; margin: 0; border-radius: 0; padding: 84px 20px 20px; box-shadow: 2px 0 14px rgba(31,42,55,.16); }
-  .top { left: 14px; top: 16px; right: auto; width: calc(var(--panel-w) - 28px); }
+  .app:not(.folded) .map-wrap { left: var(--panel-w); }
+  .sheet { right: auto; width: var(--panel-w); max-height: none; height: 100%; border-radius: 0; animation: panel-in var(--slide); padding: 84px 20px 20px; box-shadow: 2px 0 14px rgba(31,42,55,.16); }
+  .top { left: 14px; top: 16px; right: auto; width: calc(var(--panel-w) - 28px); transition: left var(--slide), width var(--slide); }
   .chips { position: absolute; left: calc(var(--panel-w) + 4px); top: -4px; width: calc(100vw - var(--panel-w) - 24px); }
-  .maplibregl-ctrl-bottom-right { margin-bottom: 0; }
   .fab-zoom { display: block; }
   .is-nav .top { left: calc(var(--panel-w) + 14px); width: min(460px, calc(100vw - var(--panel-w) - 28px)); }
   .is-nav .sheet { padding-top: 24px; }
@@ -206,16 +211,20 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
   .grip { display: none; }
   .app:not(.folded) .view .steps[hidden] { display: block !important; } .js-steps { display: none; }
   .app:not(.folded) .trip { display: block; }
-  .fold-tab { display: grid; place-items: center; position: absolute; z-index: 1050; left: var(--panel-w); top: 50%; transform: translateY(-50%); width: 28px; height: 60px; border: 0; border-radius: 0 12px 12px 0; background: var(--surface); color: var(--muted); box-shadow: 3px 1px 8px rgba(31,42,55,.25); }
+  .fold-tab { display: grid; place-items: center; position: absolute; z-index: 1050; left: var(--panel-w); top: 50%; transform: translateY(-50%); width: 28px; height: 60px; border: 0; border-radius: 0 12px 12px 0; background: var(--surface); color: var(--muted); box-shadow: 3px 1px 8px rgba(31,42,55,.25); transition: left var(--slide); }
   .fold-tab::after { content: ''; position: absolute; inset: -4px -10px -4px 0; }
   .folded .fold-tab { left: 0; } .folded .fold-tab i { transform: rotate(180deg); }
-  .folded .sheet { display: none; }
-  .folded.is-nav .sheet { display: block; position: absolute; z-index: 1000; left: 88px; bottom: 36px; width: max-content; max-width: calc(100vw - 170px); height: auto; border-radius: 16px; padding: 10px 14px; box-shadow: 0 3px 14px rgba(0,0,0,.35); }
+  .folded .sheet { transform: translateX(-105%); visibility: hidden; animation: none; transition: transform var(--slide), visibility .5s; }
+  .folded.is-nav .sheet { transform: none; visibility: visible; animation: card-in .35s ease-out; transition: none; z-index: 1000; left: 88px; bottom: 36px; width: max-content; max-width: calc(100vw - 170px); height: auto; border-radius: 16px; padding: 10px 14px; box-shadow: 0 3px 14px rgba(0,0,0,.35); }
   .folded.is-nav .top { left: 14px; width: min(460px, calc(100vw - 28px)); }
   .folded.is-nav #remInfo { white-space: nowrap; } .folded.is-nav #stopBtn { margin-left: 14px; }
   .folded.is-nav .recenter { bottom: 122px; }
   .folded.is-nav.is-pick .sheet { display: none; }
 }
+@keyframes panel-in { from { transform: translateX(-100%); } }
+@keyframes card-in { from { transform: translateY(16px); opacity: 0; } }
+/* เครื่องที่ปิดเอฟเฟกต์: ยังเลื่อนให้รู้ว่าแผงไปไหน แต่สั้นลง */
+@media (prefers-reduced-motion: reduce) { .app { --slide: .3s cubic-bezier(.32,.72,0,1); } }
 /* มือถือแนวนอน */
 @media (max-height: 480px) {
   .simbox { z-index: 1150; top: 8px; bottom: auto; left: 84px; max-height: calc(100% - 16px); padding: 10px 14px; } .simbox .mt-3 { margin-top: 8px !important; }
@@ -255,8 +264,8 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
     </div>
   </div>
 
+  <div id="map"></div>
   <div class="map-wrap">
-    <div id="map"></div>
     <div class="pick" id="pick" hidden>
       <div class="pick-top"><i class="fa-solid fa-location-dot mt-1" style="color:#d9730d"></i><div><div class="fw-bold" id="pickName"></div><div class="small text-muted-2" id="pickInfo"></div></div><button class="btn-close" id="pickClose" type="button" aria-label="ยกเลิก"></button></div>
       <div class="pick-btns"><button class="btn btn-primary" id="pickStop" type="button">แวะที่นี่</button><button class="btn btn-outline-primary" id="pickDest" type="button">ไปที่นี่แทน</button><button class="btn btn-outline-primary" id="pickSearch" type="button">ค้นหาปั๊ม ร้านอาหาร</button></div>
@@ -291,16 +300,18 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <div class="d-flex align-items-center gap-3">
         <i class="fa-solid fa-location-dot fs-4" style="color:var(--route)"></i>
         <div><div class="fw-semibold" id="hereTitle">กำลังหาตำแหน่งของคุณ</div>
-        <div class="small text-muted-2" id="hereSub">โปรดอนุญาตให้เข้าถึงตำแหน่ง</div></div>
+        <div class="small text-muted-2" id="hereSub"></div></div>
         <button class="gear js-settings ms-auto" type="button" aria-label="ตั้งค่า"><i class="fa-solid fa-gear"></i></button>
       </div>
-      <button class="btn btn-outline-primary w-100 mt-3" id="manualStart" type="button" hidden>ใช้จุดกลางแผนที่เป็นจุดเริ่มต้น</button>
+      <ol class="small mt-3 mb-0 ps-4" id="geoSteps" hidden></ol>
+      <button class="btn btn-primary btn-lg fw-semibold w-100 mt-3" id="geoBtn" type="button" hidden><i class="fa-solid fa-location-crosshairs me-2"></i><span></span></button>
+      <button class="btn btn-outline-primary w-100 mt-2" id="manualStart" type="button" hidden>ใช้จุดกลางแผนที่เป็นจุดเริ่มต้น</button>
       <div class="quick mt-3">
         <div><button class="quick-go" type="button" data-place="home"><i class="fa-solid fa-house"></i><span><b class="fw-semibold">บ้าน</b><small></small></span></button><button class="quick-edit" type="button" data-place="home" aria-label="เปลี่ยนตำแหน่งบ้าน"><i class="fa-solid fa-pen"></i></button></div>
         <div><button class="quick-go" type="button" data-place="work"><i class="fa-solid fa-briefcase"></i><span><b class="fw-semibold">ที่ทำงาน</b><small></small></span></button><button class="quick-edit" type="button" data-place="work" aria-label="เปลี่ยนตำแหน่งที่ทำงาน"><i class="fa-solid fa-pen"></i></button></div>
       </div>
       <div id="recentWrap" class="mt-3" hidden><div class="d-flex align-items-center justify-content-between"><div class="fw-semibold small text-muted-2">ปลายทางล่าสุด</div><button class="clear-all" id="clearRecents" type="button">ล้างทั้งหมด</button></div><div id="recents"></div></div>
-      <p class="small text-muted-2 mt-3 mb-0" id="idleHint">ค้นหาสถานที่ หรือแตะบนแผนที่เพื่อเลือกปลายทาง</p>
+      <p class="small text-muted-2 fw-bold mt-3 mb-0" id="idleHint" hidden></p>
     </section>
     <!-- รายการผลค้นหา -->
     <section class="view" id="view-results">
@@ -431,9 +442,9 @@ $(function () {
   // ภาพดาวเทียม แยกภาพ (s) กับถนนและชื่อสถานที่ (h) เพราะชื่อที่ฝังในภาพจะกลับหัวเมื่อแผนที่หมุน
   // Google: ช่องทางนี้ไม่ใช่ API ทางการ อาจถูกบล็อกได้ แอปจะสลับไป Esri ให้เอง
   var SAT = {
-    google: { tiles: ['0', '1', '2', '3'].map(function (n) { return 'https://mt' + n + '.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'; }), maxzoom: 20, attribution: 'ภาพ © Google · © OpenStreetMap',
+    google: { tiles: ['0', '1', '2', '3'].map(function (n) { return 'https://mt' + n + '.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'; }), maxzoom: 20,
       names: ['0', '1', '2', '3'].map(function (n) { return 'https://mt' + n + '.google.com/vt/lyrs=h&hl=th&x={x}&y={y}&z={z}'; }) },
-    esri: { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 18, attribution: 'ภาพ © Esri, Vantor, Earthstar Geographics' }
+    esri: { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 18 }
   };
   var START = [13.7563, 100.5018];                        // กรุงเทพฯ ก่อนได้ตำแหน่งจริง
   var OFF_ROUTE_M = 50, OFF_ROUTE_FIXES = 3, ARRIVE_M = 25;
@@ -461,7 +472,6 @@ $(function () {
     $('.view').hide(); $('#view-idle').show(); $('#hereTitle').text('เบราว์เซอร์นี้แสดงแผนที่ 3 มิติไม่ได้'); $('#hereSub').text('ลองเปิด WebGL หรือใช้เบราว์เซอร์รุ่นใหม่กว่านี้');
     return;
   }
-  map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'Esri · OSRM · Valhalla' }), 'bottom-right');
 
   // ข้อมูลที่วาดทับแผนที่ เก็บไว้เพื่อใส่กลับเมื่อสลับสไตล์กลางวัน / กลางคืน
   var EMPTY = { type: 'FeatureCollection', features: [] }, overlay = { acc: EMPTY, alt: EMPTY, passed: EMPTY, route: EMPTY, link: EMPTY };
@@ -478,11 +488,11 @@ $(function () {
     else if (src === 'transportation' && l.type === 'line' && /^highway/.test(id)) p['line-color'] = /casing/.test(id) ? '#101720' : /motorway/.test(id) ? '#7a6a45' : /major/.test(id) ? '#566579' : /path/.test(id) ? '#2c3845' : '#3c4959';
   }
   var styleDark = null, styleKey = '', styleReq = 0;
-  var layer = load('nav-layer', 'map'), labels = load('nav-labels', true), satErrors = 0;
+  var layer = load('nav-layer', 'google'), labels = load('nav-labels', true), satErrors = 0;
   if (layer !== 'map' && !SAT[layer]) layer = 'map';
   // ซ้อนถนนโปร่งและชื่อไทยบนภาพดาวเทียม
   function satStyle(st, dark) {
-    st.sources.sat = { type: 'raster', tiles: SAT[layer].tiles, tileSize: 256, maxzoom: SAT[layer].maxzoom, attribution: SAT[layer].attribution };
+    st.sources.sat = { type: 'raster', tiles: SAT[layer].tiles, tileSize: 256, maxzoom: SAT[layer].maxzoom };
     st.layers = !labels ? [] : st.layers.filter(function (l) {
       return l.type === 'symbol' || (l.type === 'line' && l['source-layer'] === 'transportation' && !/rail|casing|path|pedestrian|track|tunnel/.test(l.id));
     });
@@ -586,12 +596,21 @@ $(function () {
   var me = null, pin = null, resultPins = [];
   function clearResults() { resultPins.forEach(function (m) { m.remove(); }); resultPins = []; }
   function lngLat(p) { return [+p.lng, +p.lat]; }
-  function noPad() { return { top: 0, bottom: 0, left: 0, right: 0 }; }
-  function goTo(ll, zoom, ms) { map.easeTo({ center: lngLat(ll), zoom: zoom, bearing: 0, pitch: 0, padding: noPad(), duration: ms == null ? 600 : ms }); }
+  // ขอบแผนที่ส่วนที่แผงบังอยู่ กล้องทุกตัวต้องเว้นไว้ เพราะแผนที่เต็มจออยู่ใต้แผง
+  function sheetPad() {
+    var card = wide.matches && folded && mode === 'nav' && innerHeight <= 480;      // แนวนอน: การ์ดเวลาลอยอยู่ล่าง ยกรถให้พ้นการ์ด
+    return { top: 0, bottom: card ? 70 : cover(), left: wide.matches && !folded ? $('#sheet')[0].offsetWidth : 0, right: 0 };
+  }
+  function viewH() { return map.getContainer().clientHeight - sheetPad().bottom; }
+  // เปลี่ยนขอบโดยภาพบนจอไม่ขยับ
+  function keepPad() {
+    syncSheet(); var p = sheetPad(), el = map.getContainer();
+    map.jumpTo({ center: map.unproject([(el.clientWidth + p.left) / 2, (el.clientHeight - p.bottom) / 2]), padding: p });
+  }
+  function goTo(ll, zoom, ms) { syncSheet(); map.easeTo({ center: lngLat(ll), zoom: zoom, bearing: 0, pitch: 0, padding: sheetPad(), duration: ms == null ? 600 : ms }); }
   function fit(pts, pad) {
     var b = new maplibregl.LngLatBounds(); pts.forEach(function (p) { b.extend(lngLat(p)); });
-    map.stop(); map.resize();                      // แผงด้านล่างเพิ่งเปลี่ยนความสูง
-    map.setPadding(noPad()); map.fitBounds(b, { padding: pad, maxZoom: 16, bearing: 0, pitch: 0, duration: 600 });
+    map.stop(); keepPad(); map.fitBounds(b, { padding: pad, maxZoom: 16, bearing: 0, pitch: 0, duration: 600 });
   }
 
   /* ---------- เครื่องมือ ---------- */
@@ -700,16 +719,78 @@ $(function () {
     $('#app').toggleClass('is-nav', m === 'nav');
     $('.steps').prop('hidden', true); $('.js-steps').each(function () { ($(this).find('span')[0] ? $(this).find('span') : $(this)).text('ดูขั้นตอน'); });
     fold(m === 'nav' || m === 'idle' ? load('nav-fold-' + m, m === 'nav') : false);
-    $('#sheet').scrollTop(0); showBuildings(); pickNames();
+    showBuildings(); pickNames();
   }
   // ย่อแผงข้อมูล: จำแยกกันระหว่างหน้าแรกกับตอนนำทาง (นำทางเริ่มแบบย่อ ให้เห็นแผนที่มากที่สุด)
   var folded = false;
-  function fold(v) { folded = v; $('#app').toggleClass('folded', v); $('.js-fold').attr({ 'aria-label': v ? 'เปิดแผงข้อมูล' : 'ย่อแผงข้อมูล', 'aria-expanded': !v }); }
-  function userFold(v) { fold(v); if (mode === 'nav' || mode === 'idle') save('nav-fold-' + mode, v); }
-  $('.js-fold').on('click', function () { userFold(!folded); });
-  (function (el, y) {                               // ปัดขึ้นลงที่ขีดบนแผงได้
-    el.addEventListener('touchstart', function (e) { y = e.touches[0].clientY; }, { passive: true });
-    el.addEventListener('touchend', function (e) { var d = e.changedTouches[0].clientY - y; if (Math.abs(d) > 24) { e.preventDefault(); userFold(d > 0); } });
+  function fold(v, from) {
+    from = from == null ? sheetNow() : from; folded = v;
+    $('#app').toggleClass('folded', v).addClass('sliding'); $('#sheet').scrollTop(0);
+    $('.js-fold').attr({ 'aria-label': v ? 'เปิดแผงข้อมูล' : 'ย่อแผงข้อมูล', 'aria-expanded': !v });
+    syncSheet(from);
+  }
+  function userFold(v, from) {
+    fold(v, from); if (mode === 'nav' || mode === 'idle') save('nav-fold-' + mode, v);
+    if (!v && follow && mode === 'idle' && shown) map.easeTo({ center: lngLat(shown), padding: sheetPad(), duration: 500 });   // กันแผงบังตำแหน่งเรา
+  }
+
+  /* ---------- แผงเลื่อนแบบ iPhone (มือถือแนวตั้ง) ---------- */
+  // เลื่อนด้วย transform อย่างเดียว แผนที่จึงไม่ถูกย่อขยาย  sheetH = ความสูงปลายทาง, layH = ความสูงจริงของกล่องขณะเลื่อน
+  var wide = matchMedia('(min-width: 768px), (min-width: 560px) and (max-height: 480px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  var sheet = $('#sheet')[0], sheetH = 0, layH = 0, slide = null, dragH = null;
+  function cover(h) { return Math.max(0, (h == null ? sheetH : h) - 14); }         // แผงมุมมน ให้แผนที่ลอดใต้มุม 14px
+  function shift(px) { return 'translateY(' + Math.max(0, px) + 'px)'; }
+  function sheetNow() { return dragH != null ? dragH : slide ? layH - new DOMMatrix(getComputedStyle(sheet).transform).m42 : sheetH; }
+  function restHeight() {                            // ความสูงเมื่อหยุดนิ่ง
+    var $a = $('#app'), was = $a.hasClass('sliding'), min = sheet.style.minHeight;
+    $a.removeClass('sliding'); sheet.style.minHeight = '';
+    var h = sheet.offsetHeight;
+    $a.toggleClass('sliding', was); sheet.style.minHeight = min;
+    return h;
+  }
+  function endSlide() { if (slide) slide.cancel(); slide = null; sheet.style.minHeight = sheet.style.transform = ''; }
+  // เรียกเมื่อเนื้อหาในแผงเปลี่ยน แผงจะเลื่อนจากความสูงที่เห็นอยู่ไปความสูงใหม่
+  function syncSheet(from) {
+    if (dragH != null) return;
+    var h = wide.matches ? 0 : restHeight(); if (h === sheetH && from == null) return;
+    var was = from == null ? sheetNow() : from;
+    endSlide(); sheetH = h; $('#app').css('--cover', cover() + 'px');
+    if (!h || !was || Math.abs(was - h) < 1) { $('#app').removeClass('sliding'); return; }
+    if (was > h) sheet.style.minHeight = was + 'px';                    // กันช่องว่างใต้แผงขณะหด
+    layH = sheet.offsetHeight;
+    slide = sheet.animate([{ transform: shift(layH - was) }, { transform: shift(layH - h) }], { duration: calm.matches ? 300 : 500, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' });
+    slide.onfinish = function () { $('#app').removeClass('sliding'); endSlide(); };
+  }
+  new ResizeObserver(function () { syncSheet(); }).observe(sheet);
+
+  var dragged = false;
+  $('.js-fold').on('click', function () { if (!dragged) userFold(!folded); });
+  (function (el) {                                  // ลากแผงตามนิ้ว ปล่อยแล้วเลื่อนเข้าที่ตามแรงปัด
+    var d = null, $a = $('#app');
+    function restAs(f) { $a.toggleClass('folded', f); var h = restHeight(); $a.toggleClass('folded', folded); return h; }
+    el.addEventListener('pointerdown', function (e) { if (wide.matches || !e.isPrimary || e.button) return; dragged = false; d = { y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0 }; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', function (e) {
+      if (!d) return;
+      if (dragH == null) {
+        if (Math.abs(e.clientY - d.y0) < 6) return;
+        d.from = sheetNow(); d.lo = restAs(true); d.hi = restAs(false); d.y0 = e.clientY;
+        endSlide(); $a.addClass('sliding dragging'); layH = sheet.offsetHeight; dragged = true;
+      }
+      var h = d.from + d.y0 - e.clientY, dt = e.timeStamp - d.t;
+      dragH = h > d.hi ? d.hi + (h - d.hi) / 5 : Math.max(d.lo, h);     // ดึงเกินสุด หนืดเหมือนยาง
+      if (dt > 0) { d.v = .6 * (d.y - e.clientY) / dt + .4 * d.v; d.y = e.clientY; d.t = e.timeStamp; }
+      sheet.style.minHeight = dragH > layH ? dragH + 'px' : ''; sheet.style.transform = shift(layH - dragH);
+      $a.css('--cover', cover(dragH) + 'px');
+    });
+    function drop(e) {
+      if (d && dragH != null) {
+        var from = dragH, v = e.timeStamp - d.t > 80 ? 0 : d.v;           // หยุดนิ้วก่อนปล่อย = ไม่นับแรงปัด
+        dragH = null; $a.removeClass('dragging'); userFold(Math.abs(v) > .4 ? v < 0 : from < (d.lo + d.hi) / 2, from);
+        setTimeout(function () { dragged = false; }, 0);
+      }
+      d = null;
+    }
+    el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
   })($('.grip')[0]);
   function setFollow(v) { follow = v; $('#locateBtn').toggleClass('active', v); $('#recenter').toggleClass('on', !v); if (v) pickNames(); showBuildings(); }
 
@@ -756,12 +837,12 @@ $(function () {
     if (!follow || touching || !shown) { cam = null; return; }
     if (!cam) {
       var c = map.getCenter();
-      cam = { dLat: c.lat - shown.lat, dLng: c.lng - shown.lng, z: map.getZoom(), b: map.getBearing(), p: map.getPitch(), top: map.getPadding().top || 0 };
+      cam = { dLat: c.lat - shown.lat, dLng: c.lng - shown.lng, z: map.getZoom(), b: map.getBearing(), p: map.getPitch(), top: map.getPadding().top || 0, bottom: map.getPadding().bottom || 0, left: map.getPadding().left || 0 };
       camT = now;
     }
     var dt = Math.min(1000, now - camT) * (simTimer ? Math.min(3, cfg.simX) : 1), k = 1 - Math.exp(-dt / 320); camT = now;
     var fast = Math.max(0, Math.min(1, ((pos ? pos.speed : 0) - 14) / 16));      // เกิน 50 กม./ชม. ค่อย ๆ ถอยออก
-    var h = map.getContainer().clientHeight;
+    var sp = sheetPad(), h = viewH();
     cam.dLat *= 1 - k; cam.dLng *= 1 - k;
     var close = Math.max(0, Math.min(1, 1 - (nextTurn - 40) / 160));                 // ใกล้ทางเลี้ยวซูมเข้า
     var near = Math.max(0, Math.min(1, 1 - (remaining.d - 40) / 160));               // ใกล้ปลายทาง: ซูมเข้าและก้มมองลง ให้เห็นว่าหลังไหน
@@ -771,7 +852,8 @@ $(function () {
     cam.b += shortTurn(cam.b, headUp ? navBearing : 0) * (1 - Math.exp(-dt / 550));
     cam.p += ((tilted() ? 55 - 25 * near : 0) - cam.p) * k;
     cam.top += ((headUp ? h * .42 : Math.min(120, h * .2)) - cam.top) * k;          // วางรถค่อนไปด้านล่าง เห็นทางข้างหน้ามากขึ้น
-    map.jumpTo({ center: [shown.lng + cam.dLng, shown.lat + cam.dLat], zoom: cam.z, bearing: cam.b, pitch: cam.p, padding: { top: cam.top, bottom: 0, left: 0, right: 0 } });
+    cam.bottom += (sp.bottom - cam.bottom) * k; cam.left += (sp.left - cam.left) * k;
+    map.jumpTo({ center: [shown.lng + cam.dLng, shown.lat + cam.dLat], zoom: cam.z, bearing: cam.b, pitch: cam.p, padding: { top: cam.top, bottom: cam.bottom, left: cam.left, right: 0 } });
   }
   function tilted() { return headUp && view3d; }
   var nextTurn = 999;
@@ -843,7 +925,7 @@ $(function () {
     $('#speed').text(Math.round(pos.speed * 3.6));
 
     if (first) { if (mode !== 'nav') goTo(ll, 17, 0); setFollow(true); if (dest && mode === 'route') requestRoute(); }
-    else if (follow && mode === 'idle') map.easeTo({ center: lngLat(drawAt), duration: Math.max(250, gap), easing: function (t) { return t; } });
+    else if (follow && mode === 'idle') map.easeTo({ center: lngLat(drawAt), padding: sheetPad(), duration: Math.max(250, gap), easing: function (t) { return t; } });
     if (!addrDone) describeHere(ll);
   }
 
@@ -851,23 +933,48 @@ $(function () {
   function startWatch() {
     if (AT) { if (!pos) useAt(); return; }
     if (!navigator.geolocation) return geoFail('เบราว์เซอร์นี้ไม่รองรับ GPS');
+    if (!isSecureContext) return geoFail('ใช้ GPS ไม่ได้ในลิงก์นี้', 'ต้องเปิดผ่านลิงก์ที่ขึ้นต้นด้วย https');
+    if (!pos) geoUi('กำลังหาตำแหน่งของคุณ', 'ถ้ามีกล่องถาม ให้กด "อนุญาต"');
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     watchId = navigator.geolocation.watchPosition(function (p) {
       if (simTimer) return;
       if (manual) { manual = false; pos = null; headingAnchor = null; }
-      $('#manualStart').prop('hidden', true);
+      if (!pos) { geoUi('ตำแหน่งของคุณ', ''); save('nav-geo-ok', true); }
       var c = p.coords;
       onFix(c.latitude, c.longitude, c.accuracy, c.speed, c.heading);
     }, function (e) {
       if (simTimer) return;
       if (pos && !manual) { if (mode === 'nav') toast('สัญญาณ GPS ขาดหาย กำลังลองใหม่'); return; }
-      if (!manual) geoFail(e.code === 1 ? 'ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง' : 'ยังหาตำแหน่งของคุณไม่พบ',
-        e.code === 1 ? 'เปิดสิทธิ์ตำแหน่งของเว็บนี้ในเบราว์เซอร์ แล้วกดปุ่มเป้าเล็งอีกครั้ง' : 'ลองออกไปที่โล่ง หรือเปิด GPS ของเครื่อง');
+      if (e.code === 1) save('nav-geo-ok', false);
+      if (!manual) geoFail(e.code === 1 ? 'ยังใช้ตำแหน่งไม่ได้' : 'ยังหาตำแหน่งของคุณไม่พบ', e.code === 1 ? 'ทำตามนี้ แล้วกด "ลองอีกครั้ง"' : 'ลองออกไปที่โล่ง หรือทำตามนี้', geoHelp());
     }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   }
-  function geoFail(title, sub) {
-    $('#hereTitle').text(title); $('#hereSub').text(sub || ''); $('#manualStart').prop('hidden', false);
-    if (mode === 'route' && !pos) setRouteStatus('ต้องมีจุดเริ่มต้นก่อน', true);
+  // ข้อความและปุ่มเรื่องตำแหน่งบนหน้าแรก  btn ว่าง = ซ่อนปุ่ม
+  function geoUi(title, sub, btn, steps) {
+    $('#hereTitle').text(title); $('#hereSub').text(sub || '');
+    $('#geoSteps').empty().append((steps || []).map(function (t) { return $('<li class="mb-1">').text(t); })).prop('hidden', !steps);
+    $('#geoBtn').prop('hidden', !btn).find('span').text(btn || ''); $('#manualStart').prop('hidden', !btn);
+    if (btn && mode === 'idle' && folded) fold(false);                  // แผงย่ออยู่จะไม่เห็นปุ่ม
+    if (btn && mode === 'route' && !pos) needStart();
+  }
+  function geoFail(title, sub, steps) { geoUi(title, sub, 'ลองอีกครั้ง', steps); }
+  function geoHelp() {
+    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return ios ? ['เปิด การตั้งค่า > ความเป็นส่วนตัวและความปลอดภัย > บริการหาตำแหน่งที่ตั้ง แล้วเปิดสวิตช์', 'ในหน้าเดียวกัน เลือกเบราว์เซอร์ที่ใช้ ตั้งเป็น "ขณะใช้แอป" และเปิด "ตำแหน่งที่แม่นยำ"', 'ถ้ายังไม่ได้ ให้ปิดหน้านี้แล้วเปิดใหม่']
+      : /Android/.test(ua) ? ['ปัดจากขอบบนของจอลงมา แล้วเปิด "ตำแหน่ง"', 'แตะไอคอนหน้าที่อยู่เว็บ > สิทธิ์ > ตำแหน่ง > อนุญาต', 'ถ้าเปิดจากไอคอนแอป ให้กดค้างที่ไอคอน > ข้อมูลแอป > สิทธิ์ > ตำแหน่ง']
+      : ['คลิกไอคอนหน้าที่อยู่เว็บ แล้วเปิดสิทธิ์ตำแหน่ง', 'เปิดบริการตำแหน่งในการตั้งค่าของเครื่อง'];
+  }
+  // เปิดแอป: เคยอนุญาตแล้วหาตำแหน่งเลย ยังไม่เคยให้กดปุ่มก่อน จะได้รู้ว่าขอไปทำไม
+  function startGeo() {
+    if (AT || !navigator.geolocation || !isSecureContext) return startWatch();
+    function go(state) {
+      if (pos || watchId !== null) return;                              // ผู้ใช้กดเองไปก่อนแล้ว
+      if (state === 'granted' || (state !== 'denied' && load('nav-geo-ok', false))) startWatch();
+      else if (state === 'denied') geoFail('ยังใช้ตำแหน่งไม่ได้', 'ทำตามนี้ แล้วกด "ลองอีกครั้ง"', geoHelp());
+      else geoUi('เปิดตำแหน่งเพื่อเริ่มนำทาง', 'ใช้หาเส้นทางจากจุดที่คุณอยู่', 'เปิดตำแหน่งของฉัน');
+    }
+    if (!navigator.permissions) return go('');
+    navigator.permissions.query({ name: 'geolocation' }).then(function (p) { go(p.state); }, function () { go(''); });
   }
   function describeHere(ll) {
     addrDone = true;
@@ -876,7 +983,7 @@ $(function () {
   }
   function useCenter() {
     manual = true; addrDone = false; pos = null; headingAnchor = null;
-    var c = map.getCenter(); $('#manualStart').prop('hidden', true);
+    keepPad(); var c = map.getCenter(); geoUi('จุดเริ่มต้นที่เลือกเอง', '');
     onFix(c.lat, c.lng, 0, 0, null);
   }
 
@@ -983,7 +1090,7 @@ $(function () {
     show('results'); setFollow(false);
     fit(list, { top: topPad(), bottom: 60, left: 50, right: 60 });
   }
-  function topPad() { return Math.min(130, map.getContainer().clientHeight * .35); }
+  function topPad() { syncSheet(); return Math.min(130, viewH() * .35); }
   function placeRow(p, icon, extra) {
     return $('<button type="button" class="row-btn">').append($('<i class="fa-solid">').addClass(icon),
       $('<span>').append($('<div class="fw-semibold">').text(p.name), $('<div class="small text-muted-2">').text(p.address)),
@@ -995,7 +1102,7 @@ $(function () {
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   /* ---------- โหมดกลางวัน / กลางคืน ---------- */
-  var theme = load('nav-theme', 'auto');
+  var theme = load('nav-theme', 'light');
   function applyTheme() {
     var h = new Date().getHours(), dark = theme === 'dark' || (theme === 'auto' && (h >= 18 || h < 6));
     $('html').attr('data-bs-theme', dark ? 'dark' : 'light'); loadStyle(dark);
@@ -1006,11 +1113,10 @@ $(function () {
 
   /* ---------- บ้าน / ที่ทำงาน ---------- */
   var places = load('nav-places', {}), pending = null, placeName = { home: 'บ้าน', work: 'ที่ทำงาน' };
-  var HINT = $('#idleHint').text();
   function drawPlaces() {
     $('.quick-go').each(function () { var p = places[$(this).data('place')]; $(this).find('small').text(p ? p.src || p.address : 'แตะเพื่อตั้งค่า'); });
     $('.quick-edit').each(function () { $(this).toggle(!!places[$(this).data('place')]); });
-    $('#idleHint').text(pending ? 'ค้นหาหรือแตะแผนที่ เพื่อเลือกตำแหน่ง' + placeName[pending] : HINT).toggleClass('fw-bold', !!pending);
+    $('#idleHint').prop('hidden', !pending).text(pending ? 'ค้นหาหรือแตะแผนที่ เพื่อเลือกตำแหน่ง' + placeName[pending] : '');
   }
   function pickPlace(k) { pending = k; drawPlaces(); toast('ค้นหาหรือแตะแผนที่ เพื่อเลือกตำแหน่ง' + placeName[k]); }
   $('.quick-go').on('click', function () { var k = $(this).data('place'); pending = null; if (places[k]) setDest(places[k]); else pickPlace(k); });
@@ -1050,9 +1156,10 @@ $(function () {
     $input.val(p.name).trigger('blur'); $('#clearBtn').prop('hidden', false);
     show('route'); setFollow(false); requestRoute();
   }
-  function setRouteStatus(text, needStart, retry) {
+  function needStart() { setRouteStatus('ต้องมีจุดเริ่มต้นก่อน', true); }
+  function setRouteStatus(text, start, retry) {
     var $s = $('#routeStatus').show().text(text); $('#routeReady').hide();
-    if (needStart) $s.append($('<button type="button" class="btn btn-outline-primary w-100 mt-2">').text('ใช้จุดกลางแผนที่เป็นจุดเริ่มต้น').on('click', useCenter));
+    if (start) $s.append($('<button type="button" class="btn btn-primary w-100 mt-2">').text($('#geoBtn').text()).on('click', function () { startWatch(); if (watchId !== null && !pos) setRouteStatus('กำลังรอตำแหน่ง GPS ของคุณ'); }), $('<button type="button" class="btn btn-outline-primary w-100 mt-2">').text('ใช้จุดกลางแผนที่เป็นจุดเริ่มต้น').on('click', useCenter));
     if (retry) $s.append($('<button type="button" class="btn btn-outline-primary w-100 mt-2">').text('ลองอีกครั้ง').on('click', requestRoute));
   }
   function askOsrm() {
@@ -1088,7 +1195,7 @@ $(function () {
   function requestRoute() {
     if (!pos) {
       goTo(dest, 15);
-      return setRouteStatus($('#manualStart').prop('hidden') ? 'กำลังรอตำแหน่ง GPS ของคุณ' : 'ต้องมีจุดเริ่มต้นก่อน', !$('#manualStart').prop('hidden'));
+      return $('#geoBtn').prop('hidden') ? setRouteStatus('กำลังรอตำแหน่ง GPS ของคุณ') : needStart();
     }
     var id = ++routeReq, waiting = cfg.tolls ? 2 : 3, none = false; picked = false; routes = []; sel = 0;
     ['alt', 'passed', 'route', 'link'].forEach(function (k) { setData(k); });
@@ -1407,7 +1514,7 @@ $(function () {
     endNav(); speak('ถึงปลายทางแล้ว' + (gap < 8 ? '' : ' ' + $('#arrSide').text().split(' ห่าง')[0]));
     // คงทิศแผนที่เท่าตอนขับ ลูกศรจึงยังชี้ขึ้น และเห็นทั้งรถกับหมุด
     var b = new maplibregl.LngLatBounds(); [car, end, dest].forEach(function (p) { b.extend(lngLat(p)); });
-    map.stop(); map.resize(); map.setPadding(noPad());
+    map.stop(); keepPad();
     map.fitBounds(b, { padding: { top: topPad() + 20, bottom: 70, left: 60, right: 80 }, maxZoom: 19, bearing: turn, pitch: 0, duration: 1200 });
   }
 
@@ -1488,7 +1595,7 @@ $(function () {
   $('#simBtn').on('click', function () { beginNav(true); });
   $('#stopBtn').on('click', function () { endNav(); goIdle(); });
   $('.js-cancel, #clearBtn').on('click', goIdle);
-  $('#manualStart').on('click', useCenter);
+  $('#manualStart').on('click', useCenter); $('#geoBtn').on('click', startWatch);
   $('.js-steps').on('click', function () {
     var $s = $(this).closest('.view').find('.steps'), open = $s.prop('hidden');
     $s.prop('hidden', !open); ($(this).find('span')[0] ? $(this).find('span') : $(this)).text(open ? 'ซ่อนขั้นตอน' : 'ดูขั้นตอน');
@@ -1512,7 +1619,7 @@ $(function () {
     reverse(ll, function (a) { setDest($.extend(a || fallback, { lat: ll.lat, lng: ll.lng })); });
   });
 
-  applyTheme(); drawSettings(); drawLayers(); drawView(); drawPlaces(); drawRecents(); show('idle'); setFollow(true); startWatch();
+  applyTheme(); drawSettings(); drawLayers(); drawView(); drawPlaces(); drawRecents(); show('idle'); setFollow(true); startGeo();
 });
 </script>
 </body>

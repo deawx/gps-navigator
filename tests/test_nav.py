@@ -90,6 +90,12 @@ with sync_playwright() as p:
         ctx = browser.new_context(viewport={"width": w, "height": h}); ctx.route("**/*", handle)
         page = open_route(ctx, errors, {"simKmh": 80, "simX": 1})
         check(label + ": ไม่ล้นจอด้านข้าง", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        check(label + ": ไม่มีแถบเครดิตบังแผนที่", page.locator(".maplibregl-ctrl-attrib").count() == 0)
+        check(label + ": เปิดครั้งแรกเป็นดาวเทียม Google สีกลางวัน", page.evaluate("$('.layer-card.on').data('layer') + $('[data-theme-pick].on').data('themePick')") == "googlelight")
+        size = "(() => { const c = document.querySelector('#map canvas'); return c.clientWidth + 'x' + c.clientHeight; })()"
+        full = page.evaluate(size); page.click(".js-fold:visible"); page.wait_for_timeout(700)
+        check(label + ": ย่อแผงแล้วแผนที่ไม่ถูกดัน", full == page.evaluate(size) == "%dx%d" % (w, h), full)
+        page.click(".js-fold:visible"); page.wait_for_timeout(700)
         page.click("#simBtn"); page.wait_for_selector("#view-nav", state="visible")
         if label == "มือถือ":
             page.wait_for_timeout(16000)
@@ -104,7 +110,7 @@ with sync_playwright() as p:
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844}); ctx.route("**/*", handle)
     page = open_route(ctx, errors, {"simKmh": 80, "simX": 10})
-    box = page.locator("#map").bounding_box()
+    box = page.locator(".map-wrap").bounding_box()
     page.mouse.click(box["x"] + box["width"] * .4, box["y"] + box["height"] * .6)
     page.click("#pickStop"); page.wait_for_timeout(1500)
     page.wait_for_selector("#simBtn", state="visible")
@@ -113,6 +119,17 @@ with sync_playwright() as p:
     page.wait_for_selector("#view-arrived", state="visible", timeout=60000)
     check("แวะแล้วไปถึงปลายทาง", True)
     check("บอกข้างของปลายทางถูก", "ซ้ายมือ" in page.inner_text("#arrSide"), page.inner_text("#arrSide"))
+    ctx.close()
+
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": LAT, "longitude": LNG}); ctx.route("**/*", handle)
+    page = ctx.new_page(); page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("navigator.permissions.query = async () => ({ state: 'prompt' })")
+    page.goto("http://localhost/"); page.wait_for_selector("#geoBtn", state="visible")
+    check("เปิดครั้งแรกยังไม่ขอตำแหน่ง", page.inner_text("#geoBtn").strip() == "เปิดตำแหน่งของฉัน")
+    ctx.grant_permissions(["geolocation"]); page.click("#geoBtn")
+    page.wait_for_function("$('#hereTitle').text() === 'ตำแหน่งของคุณ'")
+    page.reload(); page.wait_for_function("window.jQuery && $('#hereTitle').text() === 'ตำแหน่งของคุณ'")
+    check("เคยอนุญาตแล้วหาตำแหน่งเอง", page.locator("#geoBtn").is_hidden())
     check("ไม่มีข้อผิดพลาดในหน้าเว็บ", not errors, "; ".join(errors[:3]))
     browser.close()
 
