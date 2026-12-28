@@ -162,6 +162,18 @@ with sync_playwright() as p:
     page.wait_for_selector("#view-arrived", state="visible", timeout=60000)
     check("แวะแล้วไปถึงปลายทาง", True)
     check("บอกข้างของปลายทางถูก", "ซ้ายมือ" in page.inner_text("#arrSide"), page.inner_text("#arrSide"))
+    check("จำลองจบ: ปุ่มบอกว่ากลับไปหน้าเส้นทาง", page.inner_text("#arrDone") == "กลับไปหน้าเส้นทาง")
+    state = """() => ({ mode: $('.view:visible').attr('id'), name: $('#destName').text(), stop: !$('#view-route .stop-row').prop('hidden'), cards: $('#routeList .route-card').length,
+      ready: $('#startBtn').is(':visible'), at: [__me.getLngLat().lng, __me.getLngLat().lat], bearing: Math.round(__me._map.getBearing()) })"""
+    home = lambda s: abs(s["at"][0] - LNG) < 1e-5 and abs(s["at"][1] - LAT) < 1e-5 and s["bearing"] == 0
+    page.click("#arrDone"); page.wait_for_timeout(1500); r = page.evaluate(state)
+    check("จำลองจบ: กลับหน้าเส้นทาง ปลายทางและจุดแวะยังอยู่", r["mode"] == "view-route" and r["name"] == "ปั๊มทดสอบ" and r["stop"] and r["cards"] > 0 and r["ready"] and home(r), str(r))
+    page.click("#simBtn"); page.wait_for_timeout(2500); page.click("#stopBtn"); page.wait_for_timeout(1500); q = page.evaluate(state)
+    check("ออกกลางการจำลอง: กลับหน้าเส้นทางเดิม", q == r and home(q), str(q))
+    page.click("#simBtn"); page.wait_for_timeout(1500); page.evaluate("$('.js-stop-del').first().trigger('click')"); page.wait_for_timeout(1500); page.click("#stopBtn"); page.wait_for_timeout(1500); q = page.evaluate(state)
+    check("ลบจุดแวะระหว่างจำลอง: กลับมาแล้วไม่โผล่อีก", q["mode"] == "view-route" and not q["stop"] and q["cards"] > 0 and q["ready"], str(q))
+    page.click("#startBtn"); page.wait_for_timeout(1000); page.click("#stopBtn"); page.wait_for_timeout(1000)
+    check("ออกจากการนำทางจริง: กลับหน้าแรกเหมือนเดิม", page.evaluate(state)["mode"] == "view-idle")
     ctx.close()
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": LAT, "longitude": LNG}); ctx.route("**/*", handle)

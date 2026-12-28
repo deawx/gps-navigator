@@ -389,7 +389,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <div class="text-break" id="arrName"></div>
       <div class="fw-semibold mt-2" id="arrSide"></div>
       <div class="arr-sum"><div><b class="num" id="arrDist"></b><small>ระยะทาง</small></div><div><b class="num" id="arrTime"></b><small>ใช้เวลา</small></div><div><b class="num" id="arrAvg"></b><small>เฉลี่ย กม./ชม.</small></div></div>
-      <button class="btn btn-primary btn-lg w-100 js-cancel" type="button">เสร็จสิ้น</button>
+      <button class="btn btn-primary btn-lg w-100" id="arrDone" type="button"></button>
     </section>
   </div>
 
@@ -1362,6 +1362,7 @@ $(function () {
 
   // หาหลายเส้นพร้อมกัน แสดงเส้นแรกทันที แล้วเติมเส้นอื่นเมื่อได้มา
   var picked = false, chosen = 'fast';
+  function fitRoutes() { fit([].concat.apply([dest], routes.map(function (r) { return r.pts; })), { top: topPad(), bottom: 60, left: 45, right: 70 }); }
   function requestRoute() {
     if (!pos) {
       goTo(dest, 15);
@@ -1370,7 +1371,6 @@ $(function () {
     var id = ++routeReq, waiting = cfg.tolls ? 2 : 3, none = false; picked = false; routes = []; sel = 0;
     ['alt', 'passed', 'route', 'link'].forEach(function (k) { setData(k); });
     setRouteStatus('กำลังหาเส้นทาง'); $('#moreRoutes').prop('hidden', false);
-    function view() { fit([].concat.apply([dest], routes.map(function (r) { return r.pts; })), { top: topPad(), bottom: 60, left: 45, right: 70 }); }
     function add(list) {
       if (id !== routeReq) return;
       var cur = routes[sel], before = routes.length;
@@ -1379,7 +1379,7 @@ $(function () {
         var minT = Math.min.apply(null, routes.map(function (r) { return r.dur; })), minD = Math.min.apply(null, routes.map(function (r) { return r.total; }));
         routes = routes.filter(function (r) { return r === cur || r.total === minD || r.dur <= minT * 1.7; }).sort(better).slice(0, 5);
         if (picked && routes.indexOf(cur) < 0) routes[routes.length - 1] = cur;
-        $('#routeStatus').hide(); $('#routeReady').show(); selectRoute(picked ? routes.indexOf(cur) : 0); if (!picked) view();
+        $('#routeStatus').hide(); $('#routeReady').show(); selectRoute(picked ? routes.indexOf(cur) : 0); if (!picked) fitRoutes();
       }
       finish();
     }
@@ -1508,7 +1508,7 @@ $(function () {
     $('.js-stop-add span').text(p ? 'เปลี่ยนจุดแวะ' : 'เพิ่มจุดแวะ');
   }
   function changeStop(p) {
-    var before = stop; setStop(p);
+    var before = stop; setStop(p); if (simBack) { simBack.stop = p; simBack.routes = null; }      // เปลี่ยนจุดแวะระหว่างจำลอง: กลับไปแล้วหาเส้นใหม่
     if (mode === 'nav') reroute(p ? 'กำลังเพิ่มจุดแวะ' : 'กำลังลบจุดแวะ', function () { setStop(before); }); else requestRoute();
   }
   var modal = new bootstrap.Modal('#stopModal'), stopReq = 0;
@@ -1576,7 +1576,7 @@ $(function () {
 
   function clearRoute() {
     setStop(null);
-    routeReq++; ['alt', 'passed', 'route', 'link'].forEach(function (k) { setData(k); }); routes = []; dest = null;
+    routeReq++; ['alt', 'passed', 'route', 'link'].forEach(function (k) { setData(k); }); routes = []; dest = simBack = null;
     if (pin) pin.remove(); pin = null; clearResults();
   }
   function goIdle() {
@@ -1650,7 +1650,9 @@ $(function () {
     if (d <= 40 && !spoken[n + 'b']) { spoken[n + 'a'] = spoken[n + 'b'] = 1; speak(s.text); }
     else if (d <= 300 && d > 80 && !spoken[n + 'a']) { spoken[n + 'a'] = 1; speak('อีก ' + fmtDist(d) + ' ' + s.text); }
   }
+  var simBack = null;                                                     // สภาพก่อนจำลอง ไว้กลับมาหน้าเส้นทางเดิม
   function beginNav(sim) {
+    simBack = sim ? { pos: pos, stop: stop, stopAt: routes[sel].stopAt, routes: routes } : null;
     rolled = false; navFrom = null;
     routeReq++; $('#moreRoutes').prop('hidden', true);          // หยุดเติมเส้นทางเมื่อออกตัวแล้ว
     var c = routes[sel]; chosen = routes.length > 1 && c.total === Math.min.apply(null, routes.map(function (r) { return r.total; })) && c.dur > Math.min.apply(null, routes.map(function (r) { return r.dur; })) ? 'short' : 'fast';
@@ -1670,16 +1672,25 @@ $(function () {
   }
   function endNav() {
     $('#app').removeClass('is-sim'); $('#simbox').prop('hidden', true);
-    if (simTimer) { simTimer = null; pos = null; headingAnchor = null; addrDone = false; if (!manual) startWatch(); else manual = false; }
+    if (simTimer) { simTimer = null; pos = simBack.pos; headingAnchor = null; if (!manual) startWatch(); }
     hush();
     if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+  }
+  // ออกจากนำทาง: ถ้าเป็นการจำลอง กลับไปหน้าเส้นทาง ปลายทาง จุดแวะ และเส้นที่เลือกยังอยู่
+  function leaveNav() {
+    var b = simBack; if (!b) return goIdle();
+    simBack = null; routeReq++; progress = 0; setStop(b.stop); moveMe(pos.ll, 0);
+    if (pos.acc) setData('acc', circle(pos.ll, pos.acc));
+    show('route'); setFollow(false);
+    if (routes !== b.routes) return requestRoute();
+    routes[sel].stopAt = b.stopAt; selectRoute(sel); fitRoutes();
   }
   var tripDist = 0, tripSec = 0, tripStart = 0;
   function arrive() {
     modal.hide();
     var r = routes[sel], end = r.pts[r.pts.length - 1], face = roadBearing(r, r.total, 12), gap = dist(end, dest), side = shortTurn(face, bearing(end, dest));
     var sec = simTimer ? tripSec : (Date.now() - tripStart) / 1000;
-    $('#arrName').text(dest.name);
+    $('#arrName').text(dest.name); $('#arrDone').text(simTimer ? 'กลับไปหน้าเส้นทาง' : 'เสร็จสิ้น');
     // บอกข้างจากทิศที่รถหันอยู่จริง
     $('#arrSide').text(gap < 8 ? '' : 'อยู่' + (Math.abs(side) < 30 ? 'ข้างหน้า' : Math.abs(side) > 150 ? 'ข้างหลัง' : side < 0 ? 'ทางซ้ายมือ' : 'ทางขวามือ') + ' ห่างจากถนน ' + Math.round(gap) + ' ม. ตามเส้นประ');
     $('#arrDist').text(fmtDist(tripDist)); $('#arrTime').text(fmtTime(sec)); $('#arrAvg').text(sec > 0 ? Math.round(tripDist / sec * 3.6) : 0);
@@ -1767,7 +1778,8 @@ $(function () {
   /* ---------- ปุ่มและเหตุการณ์ ---------- */
   $('#startBtn').on('click', function () { beginNav(false); });
   $('#simBtn').on('click', function () { beginNav(true); });
-  $('#stopBtn').on('click', function () { endNav(); goIdle(); });
+  $('#stopBtn').on('click', function () { endNav(); leaveNav(); });
+  $('#arrDone').on('click', leaveNav);
   $('.js-cancel, #clearBtn').on('click', goIdle);
   $('#manualStart').on('click', useCenter); $('#geoBtn').on('click', startWatch);
   $('.js-steps').on('click', function () {
