@@ -77,6 +77,7 @@ TOAST = """async () => { $('#toastText').text('ค้นหาไม่สำเ
   const color = q => getComputedStyle(document.querySelector(q)).backgroundColor;
   const day = color('#toast') === color('#sheet'); document.documentElement.dataset.bsTheme = 'dark'; await new Promise(r => setTimeout(r, 400));
   const night = color('#toast') === color('#sheet'); document.documentElement.dataset.bsTheme = 'light'; return { hit, theme: day && night, shown: t.width > 0 }; }"""
+FEED = "() => { window.__t = setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { ...__o, absolute: true })), 60); }"
 failed = []
 
 
@@ -223,7 +224,7 @@ with sync_playwright() as p:
     page.click("#compassBtn"); page.wait_for_timeout(2300)
     check("ไม่มีเข็มทิศ: บอกผู้ใช้และไม่ค้าง", not page.evaluate(on) and "อ่านเข็มทิศ" in page.inner_text("#toastText"))
     page.evaluate("""() => { window.__o = { alpha: 270, beta: 0, gamma: 0 };
-      setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { ...__o, absolute: true })), 60); }""")
+      }"""); page.evaluate(FEED)
     for a, want in ((270, 90), (10, 350), (350, 10), (180, 180)):
         page.evaluate("a => { __o.alpha = a; }", a); page.wait_for_timeout(500); b = page.evaluate(needle)
         check("ยังไม่แตะ หันไป %d องศา N ชี้เหนือจริง แผนที่นิ่ง" % want, abs((b - want + 540) % 360 - 180) < 1 and page.evaluate(north) == 0, "%.0f" % b)
@@ -245,6 +246,20 @@ with sync_playwright() as p:
     check("กดค้าง: เปิดเข็มทิศเต็มจอ บอกทิศถูก", page.is_visible("#compassModal") and page.inner_text("#cpDeg") == "90°" and page.inner_text("#cpDir") == "ทิศตะวันออก", page.inner_text("#cpDeg"))
     d = page.evaluate("""() => { const c = document.querySelector('.cp-dial').getBoundingClientRect(), n = document.querySelector('.cp-dial .n').getBoundingClientRect(); return [n.x + n.width / 2 - c.x - c.width / 2, n.y + n.height / 2 - c.y - c.height / 2]; }""")
     check("กดค้าง: หันตะวันออก N อยู่ซ้าย", d[0] < -90 and abs(d[1]) < 3, str(d))
+    check("เข็มทิศ: ไม่แจ้งว่าเพี้ยนเมื่อเครื่องไม่ได้บอก", page.inner_text("#cpHint") == "" and page.inner_text("#cpHelp") == "ทิศไม่ตรง?")
+    page.click("#cpHelp summary"); page.wait_for_timeout(400)
+    check("เข็มทิศ: แตะแล้วเห็นวิธีแก้ และไม่ถูกปิดเอง", "เลข 8" in page.inner_text("#cpHelp"))
+    acc = "n => { const e = new Event('deviceorientation'); e.webkitCompassHeading = 90; e.webkitCompassAccuracy = n; clearInterval(window.__t); return new Promise(r => setTimeout(() => { dispatchEvent(e); r(document.querySelector('#cpHint').textContent); }, 150)); }"
+    check("เข็มทิศ iPhone: บอกความคลาดเคลื่อนจริง", page.evaluate(acc, 12) == "คลาดเคลื่อนประมาณ ±12°" and page.evaluate(acc, -1) == "เข็มทิศยังไม่แม่น")
+    ctx.grant_permissions(["clipboard-read", "clipboard-write", "geolocation"]); clip = "navigator.clipboard.readText()"; got = []
+    for q in ("#cpPos", "#cpDms"):
+        b = page.locator(".cp-copy", has=page.locator(q)).bounding_box(); page.mouse.move(b["x"] + 90, b["y"] + 20); page.mouse.down(); page.wait_for_timeout(700); page.mouse.up(); page.wait_for_timeout(200)
+        got.append(page.evaluate(clip) == page.inner_text(q) and page.inner_text("#cpCopied") == "คัดลอกแล้ว")
+    lat, lng = map(float, page.inner_text("#cpPos").split(", ")); import re
+    n = list(map(float, re.findall(r"[\d.]+", page.inner_text("#cpDms"))))
+    check("พิกัด: Lat Lon กับแบบองศาตรงกัน", len(n) == 6 and abs(n[0] + n[1] / 60 + n[2] / 3600 - lat) < 2e-5 and abs(n[3] + n[4] / 60 + n[5] / 3600 - lng) < 2e-5, page.inner_text("#cpDms"))
+    check("พิกัด: กดค้างแล้วคัดลอกได้ทั้งสองแบบ", all(got), str(got))
+    page.evaluate(FEED)
     page.click("#compassModal .btn-close"); page.wait_for_timeout(600)
     check("ปิดเข็มทิศ: แผนที่เหมือนเดิม และไม่นับเป็นการแตะ", not page.is_visible("#compassModal") and not page.evaluate(on) and before == page.evaluate("JSON.stringify([__me._map.getCenter(), __me._map.getZoom(), __me._map.getBearing()])"))
     page.click("#compassBtn"); page.wait_for_timeout(1700)

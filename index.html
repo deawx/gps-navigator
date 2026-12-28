@@ -69,8 +69,10 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .cp-dial svg { display: block; width: 100%; height: 100%; } .cp-dial text { text-anchor: middle; dominant-baseline: central; fill: var(--muted); font-size: 11px; }
 .cp-dial line { stroke: var(--muted); } .cp-dial .main { fill: var(--ink); font-size: 24px; font-weight: 700; } .cp-dial .n { fill: #d93025; } [data-bs-theme=dark] .cp-dial .n { fill: #ff7b72; }
 .cp-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; } .cp-mid b { font-size: 44px; line-height: 1.1; }
-.cp-info { max-width: 320px; }
-@media (orientation: landscape) { .cp { flex-direction: row; gap: 48px; } .cp-dial { width: min(80vh, 46vw, 520px); } }
+.cp-info { width: 320px; max-width: 100%; } #cpCopied { min-height: 24px; color: var(--route); }
+.cp-copy { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-bottom: 8px; padding: 6px 14px; border: 0; border-radius: 12px; background: var(--hover); color: inherit; font-size: 15px; text-align: left; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.cp-copy small { flex: 0 0 52px; color: var(--muted); } .cp-copy span { flex: 1; white-space: nowrap; } .cp-copy i { color: var(--route); } .cp-info summary { padding: 12px; color: var(--route); }
+@media (orientation: landscape) { .cp { flex-direction: row; gap: 24px; } .cp-dial { width: min(80vh, 46vw, 520px); } }
 #needle text { font: 700 11px sans-serif; text-anchor: middle; fill: currentColor; transform-box: fill-box; transform-origin: center; } #needle text:first-of-type { font-size: 13px; fill: #d93025; }
 .recenter { position: absolute; z-index: 1000; left: 50%; bottom: 48px; transform: translateX(-50%); display: none; border: 0; border-radius: 24px; min-height: 46px; padding: 0 20px; font-weight: 600; white-space: nowrap; background: #1967d2; color: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
 .is-nav .recenter.on { display: block; }
@@ -431,7 +433,8 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิดเข็มทิศ"></button>
       <div class="cp">
         <div class="cp-dial"><svg viewBox="0 0 300 300" aria-hidden="true"></svg><div class="cp-mid"><b class="num" id="cpDeg"></b><span class="fw-semibold" id="cpDir"></span></div></div>
-        <div class="cp-info"><div class="num fw-semibold" id="cpPos"></div><small class="text-muted-2" id="cpHint"></small></div>
+        <div class="cp-info"><div id="cpCoords" title="แตะหรือกดค้างเพื่อคัดลอก"><button class="cp-copy" type="button"><small>Lat, Lon</small><span class="num fw-semibold" id="cpPos"></span><i class="fa-regular fa-copy" aria-hidden="true"></i></button><button class="cp-copy" type="button"><small>องศา</small><span class="num fw-semibold" id="cpDms"></span><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div><div class="fw-semibold" id="cpCopied" role="status"></div><small class="text-muted-2" id="cpHint"></small>
+          <details class="small text-muted-2" id="cpHelp"><summary>ทิศไม่ตรง?</summary>ออกห่างจากเหล็กและแม่เหล็ก แล้วหมุนโทรศัพท์เป็นเลข 8</details></div>
       </div></div></div>
   </div>
 
@@ -934,18 +937,33 @@ $(function () {
   var holdTimer, held = false, dialAng = 0, dialWatch;
   function openCompass() {
     if ($('#compassModal').hasClass('show')) return;
-    clearTimeout(holdTimer); held = true; $('#cpDeg').text('–'); $('#cpDir').text(''); drawDial(); $('#cpHint').text(''); setTimeout(drawDial, 1500);
+    clearTimeout(holdTimer); held = true; $('#cpDeg').text('–'); $('#cpDir').text(''); drawDial(); $('#cpHint').text(''); $('#cpHelp').prop('open', false); setTimeout(drawDial, 1500);
     bootstrap.Modal.getOrCreateInstance('#compassModal').show();
     if (window.CloseWatcher) { dialWatch = new CloseWatcher(); dialWatch.onclose = function () { bootstrap.Modal.getInstance('#compassModal').hide(); }; }      // ปุ่มย้อนกลับของ Android
   }
+  function dms(v, plus, minus) {                                         // องศา ลิปดา ฟิลิปดา รูปแบบที่ Google Maps ค้นหาได้
+    var t = Math.round(Math.abs(v) * 36000);
+    return Math.floor(t / 36000) + '°' + String(Math.floor(t / 600) % 60).padStart(2, '0') + "'" + (t % 600 / 10).toFixed(1).padStart(4, '0') + '"' + (v < 0 ? minus : plus);
+  }
+  // คัดลอกตอนยกนิ้ว ทั้งแตะและกดค้าง (เบราว์เซอร์ไม่ให้คัดลอกระหว่างนิ้วยังกดอยู่)
+  var copiedTimer;
+  $('.cp-copy').on('click touchend', function () {
+    function say(t) { $('#cpCopied').text(t); clearTimeout(copiedTimer); copiedTimer = setTimeout(function () { $('#cpCopied').text(''); }, 2000); }
+    if (!navigator.clipboard) return say('คัดลอกไม่ได้');
+    navigator.clipboard.writeText($(this).find('span').text()).then(function () { say('คัดลอกแล้ว'); }, function () { say('คัดลอกไม่ได้'); });
+  }).on('contextmenu', function (e) { e.preventDefault(); });
   function drawDial() {
     var live = Date.now() - compassAt < 2000, d = live && (phoneDir + 360) % 360;
     if (live) {
       dialAng += shortTurn(dialAng, -d); $('.cp-dial svg').css({ transform: 'rotate(' + dialAng.toFixed(1) + 'deg)', transition: 'transform .15s linear' });
       $('#cpDeg').text(Math.round(d) % 360 + '°'); $('#cpDir').text('ทิศ' + dirName(d));
     }
-    $('#cpHint').text(live ? 'ทิศเพี้ยน: ออกห่างจากเหล็กและแม่เหล็ก แล้วหมุนโทรศัพท์เป็นเลข 8' : 'อ่านเข็มทิศของเครื่องนี้ไม่ได้');
-    $('#cpPos').text(pos ? pos.ll.lat.toFixed(5) + ', ' + pos.ll.lng.toFixed(5) : '');
+    // มีแต่ iPhone ที่บอกความแม่นของเข็มทิศ (ติดลบ = ยังใช้ไม่ได้)   Android ไม่บอก จึงห้ามแจ้งว่าเพี้ยน
+    $('#cpHint').text(!live ? 'อ่านเข็มทิศของเครื่องนี้ไม่ได้' : compassErr == null ? '' : compassErr < 0 ? 'เข็มทิศยังไม่แม่น' : 'คลาดเคลื่อนประมาณ ±' + Math.round(compassErr) + '°');
+    $('#cpHelp').prop('hidden', !live);
+    $('#cpCoords').prop('hidden', !pos); if (!pos) return;
+    $('#cpPos').text(pos.ll.lat.toFixed(6) + ', ' + pos.ll.lng.toFixed(6));
+    $('#cpDms').text(dms(pos.ll.lat, 'N', 'S') + ' ' + dms(pos.ll.lng, 'E', 'W'));
   }
   $('.cp-dial svg').html($.map(Array(72), function (_, i) {
     var a = i * 5, big = a % 30 === 0, main = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[a];
@@ -1102,7 +1120,7 @@ $(function () {
   }
 
   // เข็มทิศของเครื่อง ใช้เฉพาะตอนแทบไม่เคลื่อนที่
-  var lastCompass = 0, compassAt = 0;
+  var lastCompass = 0, compassAt = 0, compassErr = null;
   // แผนที่หมุนตามทิศที่ถือมือถือ (นอกโหมดนำทาง) เปิดปิดด้วยปุ่มเข็มทิศ
   function setFacing(v) { facing = v; $('#compassBtn').toggleClass('active', v); }
   function turnMap() {
@@ -1120,7 +1138,7 @@ $(function () {
     e = e.originalEvent || e;
     var h = e.webkitCompassHeading, turn = (screen.orientation && screen.orientation.angle) || 0;
     if (h != null) h += turn; else if (e.absolute && e.alpha != null) h = screenHeading(e, turn);
-    if (h != null && Date.now() - compassAt >= 100) { compassAt = Date.now(); phoneDir = h; drawCompass(); if ($('#compassModal').hasClass('show')) drawDial(); }
+    if (h != null && Date.now() - compassAt >= 100) { compassAt = Date.now(); compassErr = e.webkitCompassAccuracy; phoneDir = h; drawCompass(); if ($('#compassModal').hasClass('show')) drawDial(); }
     if (h == null || mode === 'nav' || !pos || !me || simTimer || pos.speed > 1 || Date.now() - lastCompass < 200) return;
     h = (h + 360) % 360;
     if (Math.abs(((h - heading) % 360 + 540) % 360 - 180) < 3) return;
