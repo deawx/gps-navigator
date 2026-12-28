@@ -1,7 +1,7 @@
 """ทดสอบ GPS Navigator โดยจำลองบริการแผนที่ ค้นหา และเส้นทาง
 ใช้: pip install playwright && playwright install chromium && python tests/test_nav.py
 """
-import json, os, re, sys
+import base64, json, os, re, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -40,6 +40,8 @@ def handle(route):
     lib = re.match(r"https://cdn\.jsdelivr\.net/npm/((?:@[^/]+/)?[^@/]+)@[^/]+/([^?]*)", url)
     if lib:
         return route.fulfill(path=str(Path(LIBS) / lib[1] / lib[2])) if LIBS else route.continue_()
+    if "lyrs=" in url:                       # ภาพดาวเทียม Google ถ้าโหลดไม่ได้แอปจะสลับไปแผนที่สำรอง
+        return route.fulfill(body=TILE, content_type="image/png", headers=CORS)
     if "valhalla" in url:
         return route.fulfill(status=500, body="{}", headers=CORS)
     if "/route/v1/driving/" in url:
@@ -62,6 +64,8 @@ MEASURE = """async sec => { const p = () => { const l = __me.getLngLat(); return
   return { kmh: sum / (a[0] - first[0]) * 3600, jump }; }""" % (111195 * 0.97136)
 SPY = """let M; Object.defineProperty(window, 'maplibregl', { get: () => M, set(v) { const K = v.Marker;
   v.Marker = class extends K { setRotation(a) { window.__me = this; return super.setRotation(a); } }; M = v; } });"""
+ANDROID = "Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 failed = []
 
 
@@ -137,6 +141,27 @@ with sync_playwright() as p:
     check("เตือนเมื่อ GPS ไม่แม่น", True)
     page.reload(); page.wait_for_function("window.jQuery && $('#hereTitle').text() === 'ตำแหน่งของคุณ'")
     check("เคยอนุญาตแล้วหาตำแหน่งเอง", page.locator("#geoBtn").is_hidden())
+    ctx.close()
+
+    def popup(name, want, ua="", apps="[]", seed="", w=390, h=844, gps="setTimeout(() => bad({ code: 2 }), 300)"):
+        """Android: popup ต้องขึ้นเองทันทีเมื่อยังไม่ติดตั้ง และเป็นการ์ดลอย ไม่ชนขอบจอ"""
+        c = browser.new_context(viewport={"width": w, "height": h}, user_agent=ANDROID + ua); c.route("**/*", handle)
+        g = c.new_page(); g.on("pageerror", lambda e: errors.append(str(e)))
+        g.add_init_script("""navigator.getInstalledRelatedApps = async () => { await new Promise(r => setTimeout(r, 100)); return %s; }; navigator.permissions.query = async () => ({ state: 'prompt' });
+          navigator.geolocation.getCurrentPosition = () => {};
+          navigator.geolocation.watchPosition = (ok, bad) => { %s; return 1; }; %s""" % (apps, gps, seed))
+        g.goto("http://localhost/"); g.wait_for_function("window.jQuery && $('.view:visible').length"); g.wait_for_timeout(1500)
+        r = g.evaluate("""() => { const b = document.querySelector('#installModal .modal-content').getBoundingClientRect();
+          return { on: $('#installModal').is('.show'), gap: Math.min(b.left, innerWidth - b.right, b.top, innerHeight - b.bottom) }; }""")
+        check(name, r["on"] == want and (not want or r["gap"] >= 8), str(r)); c.close()
+
+    popup("Android ยังไม่ติดตั้ง popup ขึ้นเอง ไม่ชนขอบ", True)
+    popup("popup ไม่ล้นจอแคบ", True, w=320, h=568)
+    popup("popup ไม่ล้นแนวนอน", True, w=740, h=360)
+    popup("ติดตั้งแล้ว popup ไม่ขึ้น", False, apps="[{ platform: 'webapp' }]")
+    popup("เปิดใน LINE popup ไม่ขึ้น", False, ua=" Line/15.0.0/IAB")
+    popup("รอกล่องขอตำแหน่งอยู่ popup ไม่ซ้อน", False, seed="localStorage.setItem('nav-geo-ok', 'true');", gps="")
+    popup("หา GPS ไม่สำเร็จ popup ยังขึ้น", True, seed="localStorage.setItem('nav-geo-ok', 'true');")
     check("ไม่มีข้อผิดพลาดในหน้าเว็บ", not errors, "; ".join(errors[:3]))
     browser.close()
 

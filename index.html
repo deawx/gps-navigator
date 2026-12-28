@@ -362,11 +362,11 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
   </div>
 
   <div class="modal fade" id="installModal" tabindex="-1" aria-labelledby="installTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm mx-auto"><div class="modal-content border-0">
+    <div class="modal-dialog modal-dialog-centered mx-auto" style="max-width:300px"><div class="modal-content border-0 rounded-4">
       <div class="modal-body text-center p-4">
         <img src="icons/icon-192.png" width="72" height="72" alt="" class="rounded-4">
         <h2 class="h5 fw-bold mt-3 mb-1" id="installTitle">ติดตั้งแอป GPS นำทาง</h2>
-        <p class="text-muted-2 mb-3" id="installHow">เปิดเต็มจอจากหน้าจอหลัก ไม่ต้องพิมพ์ลิงก์ทุกครั้ง</p>
+        <p class="text-muted-2 mb-3" id="installHow">เปิดได้เต็มจอจากหน้าจอหลัก</p>
         <button class="btn btn-primary btn-lg fw-semibold w-100 mb-2" id="installBtn" type="button"><i class="fa-solid fa-download me-2"></i>ติดตั้ง</button>
         <button class="btn btn-link w-100" type="button" data-bs-dismiss="modal">ไว้ทีหลัง</button>
       </div></div></div>
@@ -475,7 +475,7 @@ $(function () {
   var heading = 0, headingAnchor = null;
   var dest = null, routes = [], sel = 0, routeReq = 0;
   var progress = 0, offCount = 0, rerouting = false, spoken = {}, currentNext = -1;
-  var watchId = null, simTimer = null, manual = false, wakeLock = null, addrDone = false;
+  var geoReady = false, watchId = null, simTimer = null, manual = false, wakeLock = null, addrDone = false;
 
   /* ---------- แผนที่ 3 มิติ (MapLibre) ---------- */
   var map;
@@ -955,6 +955,7 @@ $(function () {
     if (AT) { if (!pos) useAt(); return; }
     if (!navigator.geolocation) return geoFail('เบราว์เซอร์นี้ไม่รองรับ GPS');
     if (!isSecureContext) return geoFail('ใช้ GPS ไม่ได้ในลิงก์นี้', 'ต้องเปิดผ่านลิงก์ที่ขึ้นต้นด้วย https');
+    geoReady = false;                                                   // กล่องขอตำแหน่งอาจกำลังเปิดอยู่
     if (!pos) geoUi('กำลังหาตำแหน่งของคุณ', 'ถ้ามีกล่องถาม ให้กด "อนุญาต"');
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     watchId = navigator.geolocation.watchPosition(function (p) {
@@ -985,7 +986,7 @@ $(function () {
     if (btn && mode === 'idle' && folded) fold(false);                  // แผงย่ออยู่จะไม่เห็นปุ่ม
     if (btn && mode === 'route' && !pos) needStart();
   }
-  function geoFail(title, sub, steps) { geoUi(title, sub, 'ลองอีกครั้ง', steps); }
+  function geoFail(title, sub, steps) { geoUi(title, sub, 'ลองอีกครั้ง', steps); geoReady = true; offerInstall(); }
   function isIos() { var ua = navigator.userAgent; return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); }
   function geoHelp() {
     var ua = navigator.userAgent;
@@ -1001,6 +1002,7 @@ $(function () {
       if (state === 'granted' || (state !== 'denied' && load('nav-geo-ok', false))) startWatch();
       else if (state === 'denied') geoFail('ยังใช้ตำแหน่งไม่ได้', 'ทำตามนี้ แล้วกด "ลองอีกครั้ง"', geoHelp());
       else geoUi('เปิดตำแหน่งเพื่อเริ่มนำทาง', 'ใช้หาเส้นทางจากจุดที่คุณอยู่', 'เปิดตำแหน่งของฉัน');
+      if (state === 'granted' || watchId === null) { geoReady = true; offerInstall(); }
     }
     if (!navigator.permissions) return go('');
     navigator.permissions.query({ name: 'geolocation' }).then(function (p) { go(p.state); }, function () { go(''); });
@@ -1651,20 +1653,26 @@ $(function () {
   /* ---------- ชวนติดตั้งแอป ---------- */
   // เบราว์เซอร์ส่ง beforeinstallprompt เฉพาะเครื่องที่ยังไม่ได้ติดตั้ง ส่วน iPhone ไม่มีให้ จึงบอกวิธีแทน
   // ขึ้นรอบละครั้ง: ปิดแล้วไม่กวนจนกว่าจะเปิดใหม่หรือรีเฟรช
-  var installEvt = null, installReady = false, installAsked = false, inApp = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  var installEvt = null, installReady = false, installAsked = false, installHow = $('#installHow').text(), inChat = /Line\/|FBAN|FBAV/.test(navigator.userAgent), inApp = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   // เด้งเฉพาะหน้าแรกที่ว่างอยู่: ไม่ทับหน้าต่างอื่น การพิมพ์ค้นหา หรือกล่องขอตำแหน่ง
   function offerInstall() {
-    if (!installReady || installAsked || inApp || mode !== 'idle' || (watchId !== null && !pos) || $('.modal.show')[0] || $(document.activeElement).is('input')) return;
+    if (!installReady || installAsked || inApp || inChat || mode !== 'idle' || (!pos && !geoReady) || $('.modal.show')[0] || $(document.activeElement).is('input')) return;
     installAsked = true;
-    if (!installEvt) $('#installHow').text('แตะปุ่มแชร์ของเบราว์เซอร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"');
-    $('#installBtn').toggle(!!installEvt); bootstrap.Modal.getOrCreateInstance('#installModal').show();
+    if (isIos()) { $('#installHow').text('แตะปุ่มแชร์ของเบราว์เซอร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"'); $('#installBtn').hide(); }
+    bootstrap.Modal.getOrCreateInstance('#installModal').show();
   }
   function closeInstall() { installAsked = true; bootstrap.Modal.getOrCreateInstance('#installModal').hide(); }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; installReady = true; offerInstall(); });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; installReady = true; $('#installHow').text(installHow); offerInstall(); });
   window.addEventListener('appinstalled', function () { closeInstall(); toast('ติดตั้งแล้ว เปิดจากไอคอน "GPS นำทาง" บนหน้าจอหลักได้เลย'); });
-  $('#installBtn').on('click', function () { if (installEvt) installEvt.prompt(); installEvt = null; closeInstall(); });      // prompt ใช้ได้ครั้งเดียว
+  $('#installBtn').on('click', function () {
+    if (!installEvt) return $('#installHow').text('Chrome กำลังเตรียมติดตั้ง รอสักครู่แล้วกดอีกครั้ง หรือกดเมนู ⋮ แล้วเลือก "ติดตั้งแอป"');
+    installEvt.prompt(); installEvt = null; closeInstall();             // prompt ใช้ได้ครั้งเดียว
+  });
+  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(function () {});
+  // Chrome บน Android บอกได้ว่าติดตั้งแล้วหรือยัง จึงขึ้น popup ได้เลยโดยไม่รอ beforeinstallprompt (Chrome ให้หลังใช้งานราว 30 วินาที)
+  if (/Android/.test(navigator.userAgent) && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (apps) { if (!apps.length) { installReady = true; offerInstall(); } }, function () {});
   $('.modal').not('#installModal').on('hidden.bs.modal', offerInstall);
-  setTimeout(function () { if (isIos() && !/Line\/|FBAN|FBAV/.test(navigator.userAgent)) { installReady = true; offerInstall(); } }, 1500);   // รอให้กล่องขอตำแหน่งมาก่อน
+  setTimeout(function () { if (isIos()) { installReady = true; offerInstall(); } }, 1500);   // รอให้กล่องขอตำแหน่งมาก่อน
 
   applyTheme(); drawSettings(); drawLayers(); drawView(); drawPlaces(); drawRecents(); show('idle'); setFollow(true); startGeo();
 });
