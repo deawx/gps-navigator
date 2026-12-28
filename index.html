@@ -300,7 +300,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <div class="d-flex align-items-center gap-3">
         <i class="fa-solid fa-location-dot fs-4" style="color:var(--route)"></i>
         <div><div class="fw-semibold" id="hereTitle">กำลังหาตำแหน่งของคุณ</div>
-        <div class="small text-muted-2" id="hereSub"></div></div>
+        <div class="small text-muted-2" id="hereSub"></div><div class="small text-muted-2" id="hereAcc"></div></div>
         <button class="gear js-settings ms-auto" type="button" aria-label="ตั้งค่า"><i class="fa-solid fa-gear"></i></button>
       </div>
       <ol class="small mt-3 mb-0 ps-4" id="geoSteps" hidden></ol>
@@ -923,12 +923,18 @@ $(function () {
     moveMe(drawAt, gap);
     setData('acc', mode === 'nav' || !acc ? null : circle(ll, acc));
     $('#speed').text(Math.round(pos.speed * 3.6));
+    drawAcc(acc);
 
     if (first) { if (mode !== 'nav') goTo(ll, 17, 0); setFollow(true); if (dest && mode === 'route') requestRoute(); }
     else if (follow && mode === 'idle') map.easeTo({ center: lngLat(drawAt), padding: sheetPad(), duration: Math.max(250, gap), easing: function (t) { return t; } });
     if (!addrDone) describeHere(ll);
   }
 
+  // ค่าที่มือถือประเมินเอง ในอาคารมักประเมินดีเกินจริง
+  function drawAcc(acc) {
+    var bad = acc > 30;
+    $('#hereAcc').text(!acc ? '' : 'คลาดเคลื่อนประมาณ ±' + (acc < 975 ? Math.ceil(acc) + ' ม.' : fmtDist(acc)) + (bad ? ' สัญญาณยังไม่แม่น ลองออกไปที่โล่ง' : ' ในอาคารอาจมากกว่านี้')).toggleClass('text-muted-2', !bad).toggleClass('warn', bad);
+  }
   function useAt() { manual = true; addrDone = false; pos = null; headingAnchor = null; onFix(AT[0], AT[1], 0, 0, null); }
   function startWatch() {
     if (AT) { if (!pos) useAt(); return; }
@@ -958,7 +964,7 @@ $(function () {
   }
   // ข้อความและปุ่มเรื่องตำแหน่งบนหน้าแรก  btn ว่าง = ซ่อนปุ่ม
   function geoUi(title, sub, btn, steps) {
-    $('#hereTitle').text(title); $('#hereSub').text(sub || '');
+    $('#hereTitle').text(title); $('#hereSub').text(sub || ''); drawAcc(0);
     $('#geoSteps').empty().append((steps || []).map(function (t) { return $('<li class="mb-1">').text(t); })).prop('hidden', !steps);
     $('#geoBtn').prop('hidden', !btn).find('span').text(btn || ''); $('#manualStart').prop('hidden', !btn);
     if (btn && mode === 'idle' && folded) fold(false);                  // แผงย่ออยู่จะไม่เห็นปุ่ม
