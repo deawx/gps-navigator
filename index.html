@@ -262,7 +262,7 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
   .fabs { gap: 5px; } .fab { width: 38px; height: 38px; font-size: 16px; }
   .simbox { z-index: 1150; bottom: 10px; max-height: calc(100% - 20px); padding: 10px 14px; } .simbox .mt-3 { margin-top: 8px !important; }
   .pick { padding: 10px 12px; } .pick-btns { margin-top: 8px; } .pick #pickInfo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .quick-go { gap: 8px; padding: 10px; }
+  .quick-go { gap: 8px; padding: 10px; } .quick-go.set { padding-right: 36px; }
 }
 </style>
 </head>
@@ -340,8 +340,8 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <button class="btn btn-primary btn-lg fw-semibold w-100 mt-3" id="geoBtn" type="button" hidden><i class="fa-solid fa-location-crosshairs me-2"></i><span></span></button>
       <button class="btn btn-outline-primary w-100 mt-2" id="manualStart" type="button" hidden>ใช้จุดกลางแผนที่เป็นจุดเริ่มต้น</button>
       <div class="quick mt-3">
-        <div><button class="quick-go" type="button" data-place="home"><i class="fa-solid fa-house"></i><span><b class="fw-semibold">บ้าน</b><small></small></span></button><button class="quick-edit" type="button" data-place="home" aria-label="เปลี่ยนตำแหน่งบ้าน"><i class="fa-solid fa-pen"></i></button></div>
-        <div><button class="quick-go" type="button" data-place="work"><i class="fa-solid fa-briefcase"></i><span><b class="fw-semibold">ที่ทำงาน</b><small></small></span></button><button class="quick-edit" type="button" data-place="work" aria-label="เปลี่ยนตำแหน่งที่ทำงาน"><i class="fa-solid fa-pen"></i></button></div>
+        <div><button class="quick-go" type="button" data-place="home"><i class="fa-solid fa-house"></i><span><b class="fw-semibold">บ้าน</b><small></small></span></button><button class="quick-edit" type="button" data-place="home" aria-label="แก้ไขหรือลบบ้าน"><i class="fa-solid fa-pen"></i></button></div>
+        <div><button class="quick-go" type="button" data-place="work"><i class="fa-solid fa-briefcase"></i><span><b class="fw-semibold">ที่ทำงาน</b><small></small></span></button><button class="quick-edit" type="button" data-place="work" aria-label="แก้ไขหรือลบที่ทำงาน"><i class="fa-solid fa-pen"></i></button></div>
       </div>
       <div id="recentWrap" class="mt-3" hidden><div class="d-flex align-items-center justify-content-between"><div class="fw-semibold small text-muted-2">ปลายทางล่าสุด</div><button class="clear-all" id="clearRecents" type="button">ล้างทั้งหมด</button></div><div id="recents"></div></div>
       <p class="small text-muted-2 fw-bold mt-3 mb-0" id="idleHint" hidden></p>
@@ -457,6 +457,16 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
           <button class="act" type="button" data-theme-pick="light"><i class="fa-solid fa-sun"></i>กลางวัน</button>
           <button class="act" type="button" data-theme-pick="dark"><i class="fa-solid fa-moon"></i>กลางคืน</button>
         </div>
+      </div></div></div>
+  </div>
+
+  <div class="modal fade" id="placeModal" tabindex="-1" aria-labelledby="placeTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered mx-auto" style="max-width:320px"><div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0"><h2 class="modal-title h5 fw-bold" id="placeTitle"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body">
+        <div class="fw-semibold" id="placeSrc"></div><p class="small text-muted-2" id="placeAddr"></p>
+        <button class="btn btn-primary btn-lg fw-semibold w-100 mb-2" id="placeMove" type="button" data-bs-dismiss="modal">เปลี่ยนตำแหน่ง</button>
+        <button class="btn btn-outline-danger btn-lg w-100" id="placeDel" type="button" data-bs-dismiss="modal">ลบ</button>
       </div></div></div>
   </div>
 
@@ -1263,13 +1273,21 @@ $(function () {
   /* ---------- บ้าน / ที่ทำงาน ---------- */
   var places = load('nav-places', {}), pending = null, placeName = { home: 'บ้าน', work: 'ที่ทำงาน' };
   function drawPlaces() {
-    $('.quick-go').each(function () { var p = places[$(this).data('place')]; $(this).find('small').text(p ? p.src || p.address : 'แตะเพื่อตั้งค่า'); });
+    $('.quick-go').each(function () { var p = places[$(this).data('place')]; $(this).toggleClass('set', !!p).find('small').text(p ? p.src || p.address : 'แตะเพื่อตั้งค่า'); });
     $('.quick-edit').each(function () { $(this).toggle(!!places[$(this).data('place')]); });
-    $('#idleHint').prop('hidden', !pending).text(pending ? 'ค้นหาหรือแตะแผนที่ เพื่อเลือกตำแหน่ง' + placeName[pending] : '');
+    $('#idleHint').prop('hidden', !pending).text(pending ? 'ค้นหาหรือแตะแผนที่ เพื่อเลือกตำแหน่ง' + placeName[pending] : '')
+      .append(pending && $('<button type="button" class="btn btn-link">').text('ยกเลิก').on('click', function () { pending = null; drawPlaces(); }));
   }
   function pickPlace(k) { pending = k; drawPlaces(); toast('ค้นหาหรือแตะแผนที่ เพื่อเลือกตำแหน่ง' + placeName[k]); }
   $('.quick-go').on('click', function () { var k = $(this).data('place'); pending = null; if (places[k]) setDest(places[k]); else pickPlace(k); });
-  $('.quick-edit').on('click', function () { pickPlace($(this).data('place')); });
+  var editing = null;
+  $('.quick-edit').on('click', function () {
+    editing = $(this).data('place'); var p = places[editing];
+    $('#placeTitle').text(placeName[editing]); $('#placeSrc').text(p.src || ''); $('#placeAddr').text(p.address === p.src ? '' : p.address);
+    bootstrap.Modal.getOrCreateInstance('#placeModal').show();
+  });
+  $('#placeMove').on('click', function () { pickPlace(editing); });
+  $('#placeDel').on('click', function () { delete places[editing]; pending = null; save('nav-places', places); drawPlaces(); toast('ลบ' + placeName[editing] + 'แล้ว'); });
 
   function getRecents() { try { return JSON.parse(localStorage.getItem('nav-recents')) || []; } catch (e) { return []; } }
   function addRecent(p) {
