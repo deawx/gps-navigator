@@ -54,6 +54,8 @@ def handle(route):
     if "findAddressCandidates" in url:
         def cand(name, x, y):
             return {"address": name, "location": {"x": x, "y": y}, "attributes": {"PlaceName": name, "LongLabel": name}}
+        if "category=Hotel" in url:
+            return route.fulfill(json={"candidates": [cand("บ้านพักตำรวจ", *DEST), cand("โรงแรมทดสอบ", *DEST)]}, headers=CORS)
         return route.fulfill(json={"candidates": [cand("ปั๊มทดสอบ", *DEST), cand("ปั๊มไกล", DEST[0] + .02, DEST[1])]}, headers=CORS)
     return route.abort()
 
@@ -130,6 +132,9 @@ with sync_playwright() as p:
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844}); ctx.route("**/*", handle)
     page = open_route(ctx, errors, {"simKmh": 80, "simX": 10})
+    page.click(".chip >> text=ที่พัก"); page.wait_for_selector("#results .row-btn >> text=โรงแรมทดสอบ")
+    check("ที่พักไม่ปนบ้านพักราชการ", page.locator("#results .row-btn").count() == 1)
+    page.click(".chip >> text=ปั๊มน้ำมัน"); page.click("#results .row-btn >> text=ปั๊มทดสอบ"); page.wait_for_selector(".route-card", state="visible"); page.wait_for_timeout(1200)
     box = page.locator(".map-wrap").bounding_box()
     page.mouse.click(box["x"] + box["width"] * .4, box["y"] + box["height"] * .6)
     page.click("#pickStop"); page.wait_for_timeout(1500)

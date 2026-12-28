@@ -86,7 +86,7 @@ body { margin: 0; overflow: hidden; color: var(--ink); }
 .search .geocoder-control-suggestion { cursor: pointer; border-top: 1px solid; padding: 12px 16px; font-size: 15px; line-height: 1.4; border-color: var(--line); background: var(--surface); }
 .search .geocoder-control-suggestion.geocoder-control-selected, .search .geocoder-control-suggestion:hover { background: var(--hover); color: var(--ink); border-color: var(--line); }
 #clearBtn { position: absolute; right: 4px; top: 3px; z-index: 900; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); }
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 8px; scrollbar-width: none; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 30px 8px 2px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to left, transparent, #000 30px); mask-image: linear-gradient(to left, transparent, #000 30px); }   /* ขอบขวาจาง = ปัดดูต่อได้ */
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; border: 0; border-radius: 20px; background: var(--surface); min-height: 38px; padding: 0 14px; font-weight: 500; font-size: 14px; box-shadow: 0 1px 4px rgba(31,42,55,.22); color: var(--ink); }
 .chip i { color: var(--route); margin-right: 6px; }
@@ -258,6 +258,8 @@ button:focus-visible { outline: 3px solid rgba(25,103,210,.55); outline-offset: 
       <button class="chip" type="button" data-cat="Gas Station"><i class="fa-solid fa-gas-pump"></i>ปั๊มน้ำมัน</button>
       <button class="chip" type="button" data-cat="Restaurant"><i class="fa-solid fa-utensils"></i>ร้านอาหาร</button>
       <button class="chip" type="button" data-cat="Coffee Shop"><i class="fa-solid fa-mug-hot"></i>คาเฟ่</button>
+      <button class="chip" type="button" data-cat="Hotel"><i class="fa-solid fa-bed"></i>ที่พัก</button>
+      <button class="chip" type="button" data-cat="Tourist Attraction,Museum"><i class="fa-solid fa-camera"></i>ที่เที่ยว</button>
       <button class="chip" type="button" data-cat="Parking"><i class="fa-solid fa-square-parking"></i>ที่จอดรถ</button>
       <button class="chip" type="button" data-cat="Hospital"><i class="fa-solid fa-hospital"></i>โรงพยาบาล</button>
     </div>
@@ -1109,11 +1111,14 @@ $(function () {
       cb({ name: a.PlaceName || a.ShortLabel || a.Address || a.Match_addr, address: a.LongLabel || a.Match_addr || '' });
     });
   }
+  $('#chips')[0].addEventListener('wheel', function (e) { this.scrollLeft += e.deltaY; }, { passive: true });      // เมาส์ไม่มีนิ้วให้ปัด
+  var STAFF_HOUSE = /บ้านพัก(ตำรวจ|ทหาร|ครู|แพทย์|พยาบาล|ข้าราชการ|เจ้าหน้าที่|พนักงาน|ผู้|อัยการ|นาย|ปลัด|องค์การ)/;      // บริการค้นหาจัดเป็นโรงแรม แต่เข้าพักไม่ได้
   $('.chip').on('click', function () {
     var label = $(this).text(), from = pos && follow ? pos.ll : map.getCenter();
     clearRoute();
     byCategory($(this).data('cat'), from, 10000, function (err, r) {
       if (err) return toast('ค้นหาไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+      r = r.filter(function (p) { return !STAFF_HOUSE.test(p.name); });
       if (!r.length) return toast('ไม่พบ' + label + 'ใกล้บริเวณนี้');
       showResults(label + 'ใกล้เคียง', r, from);
     });
